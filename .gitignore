@@ -1,0 +1,25 @@
+# Python & FastAPI
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+backend/.env
+backend/data/
+*.db
+*.sqlite3
+
+# Android & Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.apk
+*.aab
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,310 @@
+package com.vendor.billing.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.vendor.billing.data.model.AnalyticsDashboard
+import com.vendor.billing.data.model.Order
+import com.vendor.billing.data.model.OrderCreateRequest
+import com.vendor.billing.data.model.OrderItemRequest
+import com.vendor.billing.data.model.Product
+import com.vendor.billing.data.model.ProductCreateRequest
+import com.vendor.billing.data.model.ShopProfile
+import com.vendor.billing.data.model.ShopUpsertRequest
+import com.vendor.billing.data.model.StockMovement
+import com.vendor.billing.data.model.UserProfile
+import com.vendor.billing.data.remote.TokenStore
+import com.vendor.billing.data.repository.VendorRepository
+import com.vendor.billing.ui.i18n.AppLanguage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class VendorUiState(
+    val isLoading: Boolean = false,
+    val isCheckingSession: Boolean = true,
+    val currentUser: UserProfile? = null,
+    val shopProfile: ShopProfile? = null,
+    val editingShopProfile: Boolean = false,
+    val errorMessage: String? = null,
+    val statusMessage: String? = null,
+    val products: List<Product> = emptyList(),
+    val orders: List<Order> = emptyList(),
+    val dashboard: AnalyticsDashboard? = null,
+    val stockMovements: List<StockMovement> = emptyList(),
+    val cartQuantities: Map<String, Int> = emptyMap(),
+    val searchQuery: String = "",
+    val isDarkTheme: Boolean = false,
+    val language: AppLanguage = AppLanguage.ENGLISH
+)
+
+class VendorViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository: VendorRepository = VendorRepository()
+    private val _uiState = MutableStateFlow(VendorUiState())
+    val uiState: StateFlow<VendorUiState> = _uiState.asStateFlow()
+
+    init {
+        TokenStore.init(application)
+        restoreSession()
+    }
+
+    private fun restoreSession() {
+        val token = TokenStore.getToken()
+        if (token.isNullOrBlank()) {
+            _uiState.update { it.copy(isCheckingSession = false) }
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repository.restoreSession() }
+                .onSuccess { auth ->
+                    _uiState.update {
+                        it.copy(
+                            isCheckingSession = false,
+                            currentUser = auth.user,
+                            shopProfile = auth.shop
+                        )
+                    }
+                    if (auth.shop != null) refreshAll()
+                }
+                .onFailure {
+                    TokenStore.saveToken(getApplication(), null)
+                    _uiState.update { it.copy(isCheckingSession = false, currentUser = null, shopProfile = null) }
+                }
+        }
+    }
+
+    fun signup(fullName: String, identifier: String, password: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.signup(fullName, identifier, password) }
+                .onSuccess { auth ->
+                    TokenStore.saveToken(getApplication(), auth.accessToken)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            currentUser = auth.user,
+                            shopProfile = auth.shop,
+                            statusMessage = "Account created! Set up your shop details."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Signup failed") }
+                }
+        }
+    }
+
+    fun login(identifier: String, password: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.login(identifier, password) }
+                .onSuccess { auth ->
+                    TokenStore.saveToken(getApplication(), auth.accessToken)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            currentUser = auth.user,
+                            shopProfile = auth.shop,
+                            statusMessage = "Welcome back, ${auth.user.fullName}"
+                        )
+                    }
+                    if (auth.shop != null) refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Login failed") }
+                }
+        }
+    }
+
+    fun saveShopProfile(request: ShopUpsertRequest) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.saveShop(request) }
+                .onSuccess { shop ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            shopProfile = shop,
+                            editingShopProfile = false,
+                            statusMessage = "Shop '${shop.shopName}' saved!"
+                        )
+                    }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to save shop") }
+                }
+        }
+    }
+
+    fun openShopSettings(open: Boolean) {
+        _uiState.update { it.copy(editingShopProfile = open) }
+    }
+
+    fun logout() {
+        TokenStore.saveToken(getApplication(), null)
+        _uiState.update {
+            VendorUiState(
+                isCheckingSession = false,
+                isDarkTheme = it.isDarkTheme,
+                language = it.language
+            )
+        }
+    }
+
+    fun refreshAll() {
+        if (_uiState.value.shopProfile == null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                val query = _uiState.value.searchQuery
+                val products = repository.loadProducts(query)
+                val dashboard = repository.loadDashboard()
+                val orders = repository.loadOrders()
+                val movements = repository.loadStockMovements()
+                Triple(products, dashboard, Pair(orders, movements))
+            }.onSuccess { (products, dashboard, ordersAndMovements) ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        products = products,
+                        dashboard = dashboard,
+                        orders = ordersAndMovements.first,
+                        stockMovements = ordersAndMovements.second
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = err.message ?: "Request failed")
+                }
+            }
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        viewModelScope.launch {
+            runCatching { repository.loadProducts(query) }
+                .onSuccess { list -> _uiState.update { it.copy(products = list) } }
+        }
+    }
+
+    fun addProduct(request: ProductCreateRequest) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.addProduct(request) }
+                .onSuccess {
+                    _uiState.update { it.copy(statusMessage = "Product added") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun adjustStock(productId: String, delta: Int, type: String, note: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.adjustStock(productId, delta, type, note) }
+                .onSuccess {
+                    _uiState.update { it.copy(statusMessage = "Stock updated") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateSellingPrice(productId: String, newPrice: Double) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.updateProductPrice(productId, newPrice) }
+                .onSuccess {
+                    _uiState.update { it.copy(statusMessage = "Price updated") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun setCartQuantity(productId: String, qty: Int) {
+        _uiState.update { state ->
+            val next = state.cartQuantities.toMutableMap()
+            if (qty <= 0) next.remove(productId) else next[productId] = qty
+            state.copy(cartQuantities = next)
+        }
+    }
+
+    fun submitBill(
+        customerName: String,
+        discount: Double,
+        paymentMode: String,
+        giftWrapCharge: Double = 0.0
+    ) {
+        val items = _uiState.value.cartQuantities.map { (pid, qty) ->
+            OrderItemRequest(productId = pid, quantity = qty)
+        }
+        if (items.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Select at least one product to bill") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                repository.createOrder(
+                    OrderCreateRequest(
+                        customerName = customerName.ifBlank { "Walk-in Customer" },
+                        items = items,
+                        giftWrapCharge = giftWrapCharge,
+                        discountAmount = discount,
+                        paymentMode = paymentMode
+                    )
+                )
+            }.onSuccess { order ->
+                _uiState.update {
+                    it.copy(
+                        cartQuantities = emptyMap(),
+                        statusMessage = "Created bill ${order.invoiceNumber}"
+                    )
+                }
+                refreshAll()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+            }
+        }
+    }
+
+    fun cancelOrder(orderId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.cancelOrder(orderId) }
+                .onSuccess {
+                    _uiState.update { it.copy(statusMessage = "Order cancelled & stock restored") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun toggleTheme() {
+        _uiState.update { it.copy(isDarkTheme = !it.isDarkTheme) }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        _uiState.update { it.copy(language = language) }
+    }
+
+    fun clearMessages() {
+        _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
+    }
+}

@@ -1,0 +1,52 @@
+from typing import Any
+
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from pymongo import ASCENDING, DESCENDING
+
+from app.config import settings
+from app.local_db import LocalSQLiteDatabase
+
+
+class DatabaseManager:
+    client: AsyncIOMotorClient | None = None
+    db: Any = None
+
+
+db_manager = DatabaseManager()
+
+
+async def connect_to_mongo() -> None:
+    if settings.storage_mode.lower() == "sqlite":
+        db_manager.client = None
+        db_manager.db = LocalSQLiteDatabase(settings.sqlite_db_path)
+        return
+
+    db_manager.client = AsyncIOMotorClient(settings.mongodb_uri)
+    db_manager.db = db_manager.client[settings.mongodb_db_name]
+    await ensure_indexes(db_manager.db)
+
+
+async def close_mongo_connection() -> None:
+    if db_manager.client is not None:
+        db_manager.client.close()
+        db_manager.client = None
+    elif isinstance(db_manager.db, LocalSQLiteDatabase):
+        db_manager.db.close()
+    db_manager.db = None
+
+
+async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
+    await db.users.create_index([("identifier", ASCENDING)], unique=True)
+    await db.shops.create_index([("owner_id", ASCENDING)], unique=True)
+    await db.products.create_index([("shop_id", ASCENDING), ("sku", ASCENDING)], unique=True)
+    await db.products.create_index([("shop_id", ASCENDING), ("name", ASCENDING)])
+    await db.orders.create_index([("shop_id", ASCENDING), ("invoice_number", ASCENDING)], unique=True)
+    await db.orders.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.stock_movements.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.stock_movements.create_index([("shop_id", ASCENDING), ("product_id", ASCENDING)])
+
+
+def get_database() -> Any:
+    if db_manager.db is None:
+        raise RuntimeError("Database connection is not initialized.")
+    return db_manager.db

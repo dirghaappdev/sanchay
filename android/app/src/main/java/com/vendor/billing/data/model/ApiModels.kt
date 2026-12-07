@@ -1,0 +1,196 @@
+package com.vendor.billing.data.model
+
+import com.google.gson.annotations.SerializedName
+
+data class SignupRequest(
+    @SerializedName("full_name") val fullName: String,
+    val identifier: String,
+    val password: String
+)
+
+data class LoginRequest(
+    val identifier: String,
+    val password: String
+)
+
+data class UserProfile(
+    val id: String,
+    @SerializedName("full_name") val fullName: String,
+    val identifier: String
+)
+
+data class ShopProfile(
+    val id: String,
+    @SerializedName("owner_id") val ownerId: String,
+    @SerializedName("shop_name") val shopName: String,
+    @SerializedName("owner_name") val ownerName: String,
+    @SerializedName("shop_type") val shopType: String,
+    val phone: String,
+    val email: String,
+    val address: String,
+    val city: String,
+    val pincode: String,
+    @SerializedName("gst_number") val gstNumber: String,
+    @SerializedName("upi_id") val upiId: String,
+    @SerializedName("currency_symbol") val currencySymbol: String,
+    @SerializedName("default_tax_percent") val defaultTaxPercent: Double,
+    @SerializedName("gift_wrap_fee") val giftWrapFee: Double,
+    @SerializedName("invoice_prefix") val invoicePrefix: String
+)
+
+data class ShopUpsertRequest(
+    @SerializedName("shop_name") val shopName: String,
+    @SerializedName("owner_name") val ownerName: String = "",
+    @SerializedName("shop_type") val shopType: String = "General, Cosmetic & Gift Shoppee",
+    val phone: String = "",
+    val email: String = "",
+    val address: String = "",
+    val city: String = "",
+    val pincode: String = "",
+    @SerializedName("gst_number") val gstNumber: String = "",
+    @SerializedName("upi_id") val upiId: String = "",
+    @SerializedName("currency_symbol") val currencySymbol: String = "₹",
+    @SerializedName("default_tax_percent") val defaultTaxPercent: Double = 0.0,
+    @SerializedName("gift_wrap_fee") val giftWrapFee: Double = 20.0,
+    @SerializedName("invoice_prefix") val invoicePrefix: String = "SNC"
+)
+
+data class AuthResponse(
+    @SerializedName("access_token") val accessToken: String,
+    val user: UserProfile,
+    val shop: ShopProfile? = null
+)
+
+data class Product(
+    val id: String,
+    @SerializedName("shop_id") val shopId: String = "",
+    val sku: String,
+    val name: String,
+    val brand: String = "",
+    val variant: String = "",
+    val category: String,
+    val unit: String,
+    @SerializedName("expiry_date") val expiryDate: String? = null,
+    @SerializedName("cost_price") val costPrice: Double,
+    @SerializedName("selling_price") val sellingPrice: Double,
+    @SerializedName("stock_qty") val stockQty: Int,
+    @SerializedName("low_stock_threshold") val lowStockThreshold: Int,
+    @SerializedName("is_low_stock") val isLowStock: Boolean,
+    @SerializedName("is_active") val isActive: Boolean
+)
+
+data class ProductCreateRequest(
+    val sku: String,
+    val name: String,
+    val brand: String = "",
+    val variant: String = "",
+    val category: String = "Cosmetics",
+    val unit: String = "pcs",
+    @SerializedName("expiry_date") val expiryDate: String? = null,
+    @SerializedName("cost_price") val costPrice: Double,
+    @SerializedName("selling_price") val sellingPrice: Double,
+    @SerializedName("stock_qty") val stockQty: Int,
+    @SerializedName("low_stock_threshold") val lowStockThreshold: Int = 5
+)
+
+data class ProductUpdateRequest(
+    val name: String? = null,
+    val category: String? = null,
+    @SerializedName("cost_price") val costPrice: Double? = null,
+    @SerializedName("selling_price") val sellingPrice: Double? = null,
+    @SerializedName("low_stock_threshold") val lowStockThreshold: Int? = null
+)
+
+data class StockAdjustmentRequest(
+    @SerializedName("change_qty") val changeQty: Int,
+    @SerializedName("movement_type") val movementType: String,
+    val note: String = ""
+)
+
+data class StockMovement(
+    val id: String,
+    @SerializedName("product_id") val productId: String,
+    @SerializedName("product_name") val productName: String,
+    val sku: String,
+    @SerializedName("change_qty") val changeQty: Int,
+    @SerializedName("previous_stock") val previousStock: Int,
+    @SerializedName("new_stock") val newStock: Int,
+    @SerializedName("movement_type") val movementType: String,
+    val note: String,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class OrderItemRequest(
+    @SerializedName("product_id") val productId: String,
+    val quantity: Int
+)
+
+data class OrderCreateRequest(
+    @SerializedName("customer_name") val customerName: String = "Walk-in Customer",
+    @SerializedName("customer_phone") val customerPhone: String = "",
+    val items: List<OrderItemRequest>,
+    @SerializedName("gift_wrap_charge") val giftWrapCharge: Double = 0.0,
+    @SerializedName("discount_amount") val discountAmount: Double = 0.0,
+    @SerializedName("tax_percent") val taxPercent: Double? = null,
+    @SerializedName("payment_mode") val paymentMode: String = "CASH"
+)
+
+data class OrderItem(
+    @SerializedName("product_id") val productId: String,
+    val sku: String,
+    @SerializedName("product_name") val productName: String,
+    val quantity: Int,
+    @SerializedName("unit_price") val unitPrice: Double,
+    @SerializedName("line_total") val lineTotal: Double
+)
+
+data class Order(
+    val id: String,
+    @SerializedName("invoice_number") val invoiceNumber: String,
+    @SerializedName("customer_name") val customerName: String,
+    val items: List<OrderItem>,
+    val subtotal: Double,
+    @SerializedName("gift_wrap_charge") val giftWrapCharge: Double = 0.0,
+    @SerializedName("discount_amount") val discountAmount: Double,
+    @SerializedName("tax_amount") val taxAmount: Double,
+    @SerializedName("total_amount") val totalAmount: Double,
+    @SerializedName("estimated_profit") val estimatedProfit: Double,
+    @SerializedName("payment_mode") val paymentMode: String,
+    val status: String,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class DailySummary(
+    val date: String,
+    @SerializedName("total_orders") val totalOrders: Int,
+    @SerializedName("total_revenue") val totalRevenue: Double,
+    @SerializedName("estimated_profit") val estimatedProfit: Double,
+    @SerializedName("total_units_sold") val totalUnitsSold: Int,
+    @SerializedName("stock_increased_units") val stockIncreasedUnits: Int,
+    @SerializedName("stock_reduced_units") val stockReducedUnits: Int,
+    @SerializedName("low_stock_products_count") val lowStockProductsCount: Int
+)
+
+data class ProductDemand(
+    @SerializedName("product_id") val productId: String,
+    val sku: String,
+    @SerializedName("product_name") val productName: String,
+    val category: String,
+    @SerializedName("units_sold") val unitsSold: Int,
+    @SerializedName("revenue_generated") val revenueGenerated: Double,
+    @SerializedName("orders_count") val ordersCount: Int,
+    @SerializedName("current_stock") val currentStock: Int
+)
+
+data class RevenueTrendPoint(
+    val date: String,
+    @SerializedName("orders_count") val ordersCount: Int,
+    val revenue: Double
+)
+
+data class AnalyticsDashboard(
+    @SerializedName("daily_summary") val dailySummary: DailySummary,
+    @SerializedName("top_demanding_products") val topDemandingProducts: List<ProductDemand>,
+    @SerializedName("low_stock_products") val lowStockProducts: List<Product>,
+    @SerializedName("revenue_trend") val revenueTrend: List<RevenueTrendPoint>
+)

@@ -1,0 +1,234 @@
+from datetime import datetime
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class MovementType(str, Enum):
+    RESTOCK = "RESTOCK"
+    SALE = "SALE"
+    DAMAGE = "DAMAGE"
+    RETURN = "RETURN"
+    ADJUSTMENT = "ADJUSTMENT"
+
+
+class PaymentMode(str, Enum):
+    CASH = "CASH"
+    UPI = "UPI"
+    CARD = "CARD"
+    CREDIT = "CREDIT"
+
+
+class OrderStatus(str, Enum):
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    identifier: str = Field(..., min_length=3, max_length=120, description="Phone number or email")
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=120)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserOut(BaseModel):
+    id: str
+    full_name: str
+    identifier: str
+    created_at: datetime
+
+
+class ShopUpsertRequest(BaseModel):
+    shop_name: str = Field(..., min_length=2, max_length=120)
+    owner_name: str = Field(default="", max_length=120)
+    shop_type: str = Field(default="General, Cosmetic & Gift Shoppee", max_length=80)
+    phone: str = Field(default="", max_length=24)
+    email: str = Field(default="", max_length=120)
+    address: str = Field(default="", max_length=250)
+    city: str = Field(default="", max_length=80)
+    pincode: str = Field(default="", max_length=16)
+    gst_number: str = Field(default="", max_length=32)
+    upi_id: str = Field(default="", max_length=100)
+    currency_symbol: str = Field(default="₹", max_length=8)
+    default_tax_percent: float = Field(default=0.0, ge=0, le=100)
+    gift_wrap_fee: float = Field(default=20.0, ge=0)
+    invoice_prefix: str = Field(default="SNC", min_length=1, max_length=12)
+
+
+class ShopOut(BaseModel):
+    id: str
+    owner_id: str
+    shop_name: str
+    owner_name: str
+    shop_type: str
+    phone: str
+    email: str
+    address: str
+    city: str
+    pincode: str
+    gst_number: str
+    upi_id: str
+    currency_symbol: str
+    default_tax_percent: float
+    gift_wrap_fee: float
+    invoice_prefix: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+    shop: Optional[ShopOut] = None
+
+
+class ProductCreate(BaseModel):
+    sku: str = Field(..., min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    brand: str = Field(default="", max_length=80)
+    variant: str = Field(default="", max_length=80)
+    category: str = Field(default="Cosmetics", max_length=80)
+    unit: str = Field(default="pcs", max_length=24)
+    expiry_date: Optional[str] = Field(default=None, max_length=20)
+    cost_price: float = Field(..., ge=0)
+    selling_price: float = Field(..., ge=0)
+    stock_qty: int = Field(default=0, ge=0)
+    low_stock_threshold: int = Field(default=5, ge=0)
+
+
+class ProductUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    brand: Optional[str] = Field(default=None, max_length=80)
+    variant: Optional[str] = Field(default=None, max_length=80)
+    category: Optional[str] = Field(default=None, max_length=80)
+    unit: Optional[str] = Field(default=None, max_length=24)
+    expiry_date: Optional[str] = Field(default=None, max_length=20)
+    cost_price: Optional[float] = Field(default=None, ge=0)
+    selling_price: Optional[float] = Field(default=None, ge=0)
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0)
+    is_active: Optional[bool] = None
+
+
+class ProductOut(BaseModel):
+    id: str
+    shop_id: str
+    sku: str
+    name: str
+    brand: str
+    variant: str
+    category: str
+    unit: str
+    expiry_date: Optional[str] = None
+    cost_price: float
+    selling_price: float
+    stock_qty: int
+    low_stock_threshold: int
+    is_low_stock: bool
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class StockAdjustmentCreate(BaseModel):
+    change_qty: int = Field(..., description="Positive to increase stock, negative to reduce stock")
+    movement_type: MovementType = MovementType.ADJUSTMENT
+    note: str = Field(default="", max_length=250)
+
+
+class StockMovementOut(BaseModel):
+    id: str
+    shop_id: str
+    product_id: str
+    product_name: str
+    sku: str
+    change_qty: int
+    previous_stock: int
+    new_stock: int
+    movement_type: MovementType
+    note: str
+    order_id: Optional[str] = None
+    created_at: datetime
+
+
+class OrderItemIn(BaseModel):
+    product_id: str
+    quantity: int = Field(..., gt=0)
+
+
+class OrderCreate(BaseModel):
+    customer_name: str = Field(default="Walk-in Customer", max_length=120)
+    customer_phone: str = Field(default="", max_length=24)
+    items: list[OrderItemIn] = Field(..., min_length=1)
+    gift_wrap_charge: float = Field(default=0.0, ge=0)
+    discount_amount: float = Field(default=0.0, ge=0)
+    tax_percent: Optional[float] = Field(default=None, ge=0, le=100)
+    payment_mode: PaymentMode = PaymentMode.CASH
+
+
+class OrderItemOut(BaseModel):
+    product_id: str
+    sku: str
+    product_name: str
+    quantity: int
+    unit_price: float
+    cost_price: float
+    line_total: float
+
+
+class OrderOut(BaseModel):
+    id: str
+    shop_id: str
+    invoice_number: str
+    customer_name: str
+    customer_phone: str
+    items: list[OrderItemOut]
+    subtotal: float
+    gift_wrap_charge: float
+    discount_amount: float
+    tax_amount: float
+    total_amount: float
+    estimated_profit: float
+    payment_mode: PaymentMode
+    status: OrderStatus
+    created_at: datetime
+
+
+class DailySummaryOut(BaseModel):
+    date: str
+    total_orders: int
+    total_revenue: float
+    estimated_profit: float
+    total_units_sold: int
+    stock_increased_units: int
+    stock_reduced_units: int
+    low_stock_products_count: int
+
+
+class ProductDemandOut(BaseModel):
+    product_id: str
+    sku: str
+    product_name: str
+    category: str
+    units_sold: int
+    revenue_generated: float
+    orders_count: int
+    current_stock: int
+
+
+class RevenueTrendPoint(BaseModel):
+    date: str
+    orders_count: int
+    revenue: float
+
+
+class AnalyticsDashboardOut(BaseModel):
+    daily_summary: DailySummaryOut
+    top_demanding_products: list[ProductDemandOut]
+    low_stock_products: list[ProductOut]
+    revenue_trend: list[RevenueTrendPoint]
