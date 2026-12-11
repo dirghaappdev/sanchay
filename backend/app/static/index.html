@@ -128,7 +128,7 @@
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
 
     const state = {
-      apiBase: localStorage.getItem("sanchay_api_base") || DEFAULT_API,
+      apiBase: DEFAULT_API,
       token: localStorage.getItem("sanchay_token") || "",
       darkMode: localStorage.getItem("sanchay_dark") === "1",
       lang: localStorage.getItem("sanchay_lang") || "en",
@@ -460,7 +460,7 @@
           <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">${SVG.store}</div>
           <div>
             <h1 class="text-lg font-extrabold leading-tight">Sanchay</h1>
-            <p class="text-xs opacity-90">Cosmetic, General &amp; Gift Shoppee</p>
+            <p class="text-xs opacity-90">Smart Billing, Stock &amp; Daily Insights</p>
           </div>
         </div>
         ${renderBanner()}
@@ -481,10 +481,6 @@
           <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
             <span style="color: var(--v-muted);">${SVG.lock}</span>
             <input name="password" type="password" placeholder="Password (min 6 chars)" required class="w-full text-sm bg-transparent outline-none" />
-          </div>
-          <div class="text-xs" style="color: var(--v-muted);">
-            <label class="block mb-1 font-medium">Backend Server URL ${IS_GH_PAGES ? "(local FastAPI or Render URL)" : ""}</label>
-            <input name="apiBase" value="${escapeHtml(state.apiBase)}" class="w-full text-xs px-3 py-2 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
           </div>
           <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">
             ${state.loading ? "Please wait..." : (state.authMode === "signup" ? "Sign Up & Setup Shop" : "Login to Shop")}

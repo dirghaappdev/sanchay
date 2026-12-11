@@ -102,7 +102,7 @@ fun AuthScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Cosmetic, General & Gift Shoppee",
+                        text = "Smart Billing, Stock & Daily Insights",
                         color = Color.White.copy(alpha = 0.9f),
                         style = MaterialTheme.typography.bodySmall
                     )
