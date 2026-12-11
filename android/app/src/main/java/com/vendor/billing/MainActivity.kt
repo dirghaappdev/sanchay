@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storefront
@@ -49,6 +50,7 @@ import com.vendor.billing.ui.model.ShopCategoryCatalog
 import com.vendor.billing.ui.screens.AnalyticsScreen
 import com.vendor.billing.ui.screens.AuthScreen
 import com.vendor.billing.ui.screens.BillingScreen
+import com.vendor.billing.ui.screens.CustomersScreen
 import com.vendor.billing.ui.screens.DashboardScreen
 import com.vendor.billing.ui.screens.InventoryScreen
 import com.vendor.billing.ui.screens.ShopSetupScreen
@@ -125,6 +127,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         Pair(strings.tabHome, Icons.Rounded.Home),
         Pair(strings.tabStock, Icons.Rounded.Inventory2),
         Pair(strings.tabBill, Icons.Rounded.ReceiptLong),
+        Pair(strings.tabCustomers, Icons.Rounded.People),
         Pair(strings.tabReports, Icons.Rounded.BarChart)
     )
 
@@ -204,24 +207,39 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 )
                 1 -> InventoryScreen(
                     products = state.products,
+                    reorderItems = state.reorderItems,
                     searchQuery = state.searchQuery,
+                    shopProfile = shop,
                     categoryConfig = categoryConfig,
                     strings = strings,
                     onSearchChange = viewModel::updateSearchQuery,
                     onAddProduct = viewModel::addProduct,
                     onUpdatePrice = viewModel::updateSellingPrice,
-                    onAdjustStock = viewModel::adjustStock
+                    onAdjustStock = viewModel::adjustStock,
+                    onSaveReorderList = viewModel::saveReorderList
                 )
                 2 -> BillingScreen(
                     products = state.products,
                     orders = state.orders,
                     cartQuantities = state.cartQuantities,
                     giftWrapFeeDefault = shop.giftWrapFee,
+                    shopProfile = shop,
                     categoryConfig = categoryConfig,
                     strings = strings,
                     onQuantityChange = viewModel::setCartQuantity,
                     onSubmitBill = viewModel::submitBill,
                     onCancelOrder = viewModel::cancelOrder
+                )
+                3 -> CustomersScreen(
+                    customers = state.customers,
+                    selectedInsights = state.selectedCustomerInsights,
+                    campaigns = state.campaigns,
+                    shopProfile = shop,
+                    strings = strings,
+                    onAddCustomer = viewModel::addCustomer,
+                    onOpenInsights = viewModel::openCustomerInsights,
+                    onCloseInsights = viewModel::clearCustomerInsights,
+                    onCreateOffer = viewModel::sendOfferNotification
                 )
                 else -> AnalyticsScreen(
                     dashboard = state.dashboard,

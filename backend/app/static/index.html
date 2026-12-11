@@ -108,7 +108,12 @@
       lock: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>`,
       eye: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`,
       eyeOff: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6A2 2 0 0013.4 13.4M9.9 5.1A9.8 9.8 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.3M6.6 6.6C3.9 8.5 2 12 2 12s3.6 7 10 7a9.7 9.7 0 004.3-1"/></svg>`,
-      refresh: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 7M18.4 15A8 8 0 015 17"/></svg>`
+      refresh: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 7M18.4 15A8 8 0 015 17"/></svg>`,
+      users: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>`,
+      share: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path stroke-linecap="round" d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>`,
+      download: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>`,
+      bell: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>`,
+      trash: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>`
     };
 
     const PALETTES = [
@@ -224,7 +229,7 @@
 
     const I18N = {
       en: {
-        tabHome: "Home", tabStock: "Stock", tabBill: "Bill", tabReports: "Reports",
+        tabHome: "Home", tabStock: "Stock", tabBill: "Bill", tabCustomers: "Customers", tabReports: "Reports",
         newBill: "New Bill", manageStock: "Manage Stock",
         todaySales: "Today's Sales", todayProfit: "Today's Profit",
         stockAdded: "Stock Added", stockReduced: "Stock Reduced",
@@ -240,7 +245,7 @@
         billsWord: "bills", itemsWord: "items", soldWord: "sold", noProducts: "No products yet. Add your first item!"
       },
       hi: {
-        tabHome: "होम", tabStock: "स्टॉक", tabBill: "बिल", tabReports: "रिपोर्ट",
+        tabHome: "होम", tabStock: "स्टॉक", tabBill: "बिल", tabCustomers: "ग्राहक", tabReports: "रिपोर्ट",
         newBill: "नया बिल", manageStock: "स्टॉक देखें",
         todaySales: "आज की बिक्री", todayProfit: "आज का मुनाफ़ा",
         stockAdded: "स्टॉक आया", stockReduced: "स्टॉक कम हुआ",
@@ -256,7 +261,7 @@
         billsWord: "बिल", itemsWord: "आइटम", soldWord: "बिके", noProducts: "अभी कोई प्रोडक्ट नहीं है। पहला आइटम जोड़ें!"
       },
       mr: {
-        tabHome: "होम", tabStock: "स्टॉक", tabBill: "बिल", tabReports: "अहवाल",
+        tabHome: "होम", tabStock: "स्टॉक", tabBill: "बिल", tabCustomers: "ग्राहक", tabReports: "अहवाल",
         newBill: "नवीन बिल", manageStock: "स्टॉक पहा",
         todaySales: "आजची विक्री", todayProfit: "आजचा नफा",
         stockAdded: "स्टॉक वाढला", stockReduced: "स्टॉक कमी झाला",
@@ -297,14 +302,22 @@
       orders: [],
       dashboard: null,
       stockMovements: [],
+      reorderItems: [],
+      customers: [],
+      selectedCustomerInsights: null,
+      campaigns: [],
       cart: {},
       stockSearch: "",
       stockCategory: "All",
       stockLowOnly: false,
+      showReorderView: false,
       billSearch: "",
       billCategory: "All",
       billHistoryMode: false,
       customerName: "",
+      customerPhone: "",
+      custSearch: "",
+      custSubTab: "list",
       discount: "0",
       giftWrap: false,
       paymentMode: "CASH"
@@ -397,16 +410,22 @@
       if (!state.shop) return;
       state.loading = true; render();
       try {
-        const [products, dashboard, orders, movements] = await Promise.all([
+        const [products, dashboard, orders, movements, reorderItems, customers, campaigns] = await Promise.all([
           api("/api/products"),
           api("/api/analytics/dashboard"),
           api("/api/orders"),
-          api("/api/analytics/stock-movements")
+          api("/api/analytics/stock-movements"),
+          api("/api/products/reorder-list"),
+          api("/api/customers"),
+          api("/api/notifications")
         ]);
         state.products = products;
         state.dashboard = dashboard;
         state.orders = orders;
         state.stockMovements = movements;
+        state.reorderItems = reorderItems;
+        state.customers = customers;
+        state.campaigns = campaigns;
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -580,10 +599,17 @@
     async function submitBill() {
       const items = Object.entries(state.cart).map(([product_id, quantity]) => ({ product_id, quantity }));
       if (items.length === 0) return;
+      const phoneCheck = validateMobileNumber(state.customerPhone);
+      if (!phoneCheck.ok) {
+        showToast("Customer phone must be a valid 10-digit number (or leave blank).", true);
+        return;
+      }
+      const cfg = getShopProfileConfig();
       const payload = {
         customer_name: state.customerName.trim() || "Walk-in Customer",
+        customer_phone: phoneCheck.value,
         items,
-        gift_wrap_charge: state.giftWrap ? wrapFeeVal() : 0,
+        gift_wrap_charge: (cfg.showGiftWrap && state.giftWrap) ? wrapFeeVal() : 0,
         discount_amount: Math.max(0, parseFloat(state.discount) || 0),
         payment_mode: state.paymentMode
       };
@@ -591,13 +617,230 @@
         const order = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
         state.cart = {};
         state.customerName = "";
+        state.customerPhone = "";
         state.discount = "0";
         state.giftWrap = false;
+        state.billHistoryMode = true;
         showToast(`Created ${order.invoice_number} (${cur()}${order.total_amount})`);
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
       }
+    }
+
+    function openWhatsApp(phone, message) {
+      const clean = String(phone || "").replace(/\D/g, "");
+      const target = clean.length === 10 ? `91${clean}` : clean;
+      const url = target ? `https://wa.me/${target}?text=${encodeURIComponent(message)}` : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      window.open(url, "_blank", "noopener");
+    }
+
+    function downloadFile(filename, content, mime = "text/plain;charset=utf-8") {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function formatOrderReceipt(order) {
+      const s = state.shop || {};
+      const lines = [
+        `*${s.shop_name || "Sanchay"}*`,
+        s.address ? `${s.address}${s.city ? ", " + s.city : ""}` : (s.city || ""),
+        `Invoice: ${order.invoice_number}`,
+        `Customer: ${order.customer_name}`,
+        `Date: ${new Date(order.created_at).toLocaleString()}`,
+        `------------------------`,
+        ...order.items.map(i => `${i.product_name} x ${i.quantity} = ${cur()}${Number(i.line_total).toFixed(2)}`),
+        `------------------------`
+      ].filter(Boolean);
+      if (order.gift_wrap_charge > 0) lines.push(`Gift Wrap: ${cur()}${Number(order.gift_wrap_charge).toFixed(2)}`);
+      if (order.discount_amount > 0) lines.push(`Discount: -${cur()}${Number(order.discount_amount).toFixed(2)}`);
+      if (order.tax_amount > 0) lines.push(`Tax: ${cur()}${Number(order.tax_amount).toFixed(2)}`);
+      lines.push(`*Total: ${cur()}${Number(order.total_amount).toFixed(2)}* (${order.payment_mode})`);
+      if (s.upi_id) lines.push(`UPI ID: ${s.upi_id}`);
+      lines.push(`Thank you for shopping with us!`);
+      return lines.join("\n");
+    }
+
+    function shareBillWhatsApp(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      openWhatsApp(o.customer_phone || "", formatOrderReceipt(o));
+    }
+
+    function downloadBillReceipt(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      downloadFile(`${o.invoice_number}.txt`, formatOrderReceipt(o));
+    }
+
+    function updateReorderQty(idx, val) {
+      const item = state.reorderItems[idx];
+      if (!item) return;
+      item.order_qty = Math.max(1, parseInt(val, 10) || 1);
+    }
+
+    function updateReorderNote(idx, val) {
+      const item = state.reorderItems[idx];
+      if (!item) return;
+      item.note = val;
+    }
+
+    function removeReorderItem(idx) {
+      state.reorderItems.splice(idx, 1);
+      render();
+    }
+
+    function addExtraReorderItem(e) {
+      e.preventDefault();
+      const f = e.target;
+      const name = f.itemName.value.trim();
+      const qty = Math.max(1, parseInt(f.itemQty.value, 10) || 1);
+      if (!name) return;
+      state.reorderItems.push({
+        product_id: "custom-" + Date.now(),
+        sku: "CUSTOM",
+        product_name: name,
+        brand: "",
+        current_stock: 0,
+        low_stock_threshold: 0,
+        order_qty: qty,
+        unit: f.itemUnit.value.trim() || "pcs",
+        estimated_cost: 0,
+        note: f.itemNote.value.trim()
+      });
+      f.reset();
+      render();
+    }
+
+    async function saveReorderListToBackend() {
+      try {
+        const items = state.reorderItems.map(i => ({
+          product_id: i.product_id,
+          sku: i.sku || "",
+          product_name: i.product_name,
+          current_stock: i.current_stock || 0,
+          order_qty: Math.max(1, parseInt(i.order_qty, 10) || 1),
+          unit: i.unit || "pcs",
+          note: i.note || ""
+        }));
+        state.reorderItems = await api("/api/products/reorder-list", {
+          method: "PUT",
+          body: JSON.stringify({ items })
+        });
+        showToast("Order list saved!");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function buildReorderText() {
+      const s = state.shop || {};
+      const lines = [
+        `*Purchase Order — ${s.shop_name || "Sanchay"}*`,
+        `Date: ${new Date().toLocaleDateString()}`,
+        `------------------------`,
+        ...state.reorderItems.map((i, idx) => `${idx + 1}. ${i.product_name}${i.brand ? " (" + i.brand + ")" : ""} — Order: *${i.order_qty} ${i.unit}* (Stock: ${i.current_stock})${i.note ? " [" + i.note + "]" : ""}`)
+      ];
+      return lines.join("\n");
+    }
+
+    function shareReorderWhatsApp() {
+      if (state.reorderItems.length === 0) return;
+      openWhatsApp("", buildReorderText());
+    }
+
+    function downloadReorderCSV() {
+      if (state.reorderItems.length === 0) return;
+      const rows = [["SKU", "Product", "Brand", "Current Stock", "Order Qty", "Unit", "Note"]];
+      for (const i of state.reorderItems) {
+        rows.push([i.sku, i.product_name, i.brand || "", i.current_stock, i.order_qty, i.unit, i.note || ""]);
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadFile("sanchay-items-to-order.csv", csv, "text/csv;charset=utf-8");
+    }
+
+    async function openCustomerInsights(customerId) {
+      try {
+        state.selectedCustomerInsights = await api(`/api/customers/${customerId}/insights`);
+        render();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function saveNewCustomer(e) {
+      e.preventDefault();
+      const f = e.target;
+      const phoneCheck = validateMobileNumber(f.custPhone.value);
+      if (!phoneCheck.ok) {
+        showToast(phoneCheck.error, true);
+        return;
+      }
+      try {
+        await api("/api/customers", {
+          method: "POST",
+          body: JSON.stringify({
+            name: f.custName.value.trim(),
+            phone: phoneCheck.value,
+            notes: f.custNotes.value.trim()
+          })
+        });
+        closeModal();
+        showToast("Customer saved!");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitSaleNotification(e) {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        const campaign = await api("/api/notifications", {
+          method: "POST",
+          body: JSON.stringify({
+            title: f.title.value.trim(),
+            message: f.message.value.trim(),
+            promo_code: f.promoCode.value.trim().toUpperCase()
+          })
+        });
+        f.reset();
+        showToast(`Offer saved for ${campaign.recipients_count} customers with phone numbers!`);
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function sendOfferToCustomer(phone, name, title, message, promoCode) {
+      const s = state.shop || {};
+      const lines = [
+        `Hi ${name}!`,
+        `*${title}* at *${s.shop_name || "our shop"}*`,
+        message,
+        promoCode ? `Promo Code: *${promoCode}*` : "",
+        s.address ? `Visit us: ${s.address}` : ""
+      ].filter(Boolean);
+      openWhatsApp(phone, lines.join("\n"));
+    }
+
+    function downloadCustomerBroadcastCSV(campaignId) {
+      const c = state.campaigns.find(x => x.id === campaignId);
+      if (!c) return;
+      const rows = [["Name", "Phone", "Offer Title", "Message", "Promo Code"]];
+      for (const r of c.recipients) {
+        rows.push([r.name, r.phone, c.title, c.message, c.promo_code || ""]);
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadFile(`offer-${c.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`, csv, "text/csv;charset=utf-8");
     }
 
     async function cancelOrder(orderId) {
@@ -623,6 +866,19 @@
     }
 
     function closeModal() { const h = document.getElementById("modalHost"); h.classList.add("hidden"); h.innerHTML = ""; }
+
+    function openAddCustomerModal() {
+      const h = document.getElementById("modalHost");
+      h.innerHTML = `
+        <form onsubmit="saveNewCustomer(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-bold">Add Customer</h3><button type="button" onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button></div>
+          <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Customer Name *</label><input name="custName" required placeholder="e.g. Sneha Patil" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+          <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Mobile Number (10 digits)</label><input name="custPhone" type="tel" placeholder="e.g. 9876543210" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+          <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Notes (Optional)</label><input name="custNotes" placeholder="Preferences or notes" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+          <button type="submit" class="w-full text-sm font-semibold py-2.5 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save Customer</button>
+        </form>`;
+      h.classList.remove("hidden");
+    }
 
     function openAddProductModal() {
       const h = document.getElementById("modalHost");
@@ -889,7 +1145,10 @@
           <div class="rounded-2xl p-3.5 border" style="background: var(--v-card); border-color: var(--v-border);"><span class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background: var(--v-danger-bg); color: var(--v-danger);">${L.stockReduced}</span><div class="text-2xl font-bold mt-2 tabular-nums" style="color: var(--v-danger);">-${s.stock_reduced_units}</div></div>
         </div>
         <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
-          <h2 class="text-sm font-bold">${L.needsRestock} (${d.low_stock_products.length})</h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">${L.needsRestock} (${d.low_stock_products.length})</h2>
+            <button onclick="state.activeTab='stock'; state.showReorderView=true; render();" class="text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Order List (${state.reorderItems.length})</button>
+          </div>
           ${d.low_stock_products.length === 0 ? `<p class="text-xs font-medium" style="color: var(--v-success);">${L.allHealthy}</p>` : d.low_stock_products.map(p => `
             <div class="flex items-center justify-between p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
               <div><div class="text-sm font-semibold">${escapeHtml(p.name)}</div><span class="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded" style="background: var(--v-danger-bg); color: var(--v-danger);">${p.stock_qty} ${escapeHtml(p.unit)}</span></div>
@@ -906,14 +1165,66 @@
         </section>`;
     }
 
+    function renderReorderView() {
+      return `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Items to Order (${state.reorderItems.length})</h2>
+            <p class="text-xs" style="color: var(--v-muted);">Auto-prepared from low stock — edit, download, or share on WhatsApp</p>
+          </div>
+          <button onclick="state.showReorderView=false; render();" class="text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Back to Stock</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="saveReorderListToBackend()" class="text-xs font-bold py-2.5 px-2 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Save List</button>
+          <button onclick="downloadReorderCSV()" class="text-xs font-bold py-2.5 px-2 rounded-xl border flex items-center justify-center gap-1 cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">${SVG.download}<span>Download</span></button>
+          <button onclick="shareReorderWhatsApp()" class="text-xs font-bold py-2.5 px-2 rounded-xl flex items-center justify-center gap-1 text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>WhatsApp</span></button>
+        </div>
+
+        <form onsubmit="addExtraReorderItem(event)" class="rounded-2xl p-3 border grid grid-cols-12 gap-2" style="background: var(--v-card); border-color: var(--v-border);">
+          <input name="itemName" placeholder="Add extra item to order..." required class="col-span-5 text-xs px-2.5 py-2 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          <input name="itemQty" type="number" min="1" value="10" required class="col-span-2 text-xs px-2 py-2 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          <input name="itemUnit" value="pcs" class="col-span-2 text-xs px-2 py-2 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          <input name="itemNote" placeholder="Note" class="col-span-3 text-xs px-2 py-2 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          <button type="submit" class="col-span-12 text-xs font-bold py-2 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">+ Add to Order List</button>
+        </form>
+
+        <div class="space-y-2">
+          ${state.reorderItems.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">No low-stock items right now! Add custom items above if needed.</div>` : state.reorderItems.map((item, idx) => `
+            <div class="rounded-2xl p-3 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-sm font-bold">${escapeHtml(item.product_name)}</div>
+                  <div class="text-xs" style="color: var(--v-muted);">Stock: ${item.current_stock} ${escapeHtml(item.unit)} ${item.brand ? "• " + escapeHtml(item.brand) : ""}</div>
+                </div>
+                <button onclick="removeReorderItem(${idx})" title="Remove" class="p-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-danger);">${SVG.trash}</button>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold mb-0.5" style="color: var(--v-muted);">Order Qty (${escapeHtml(item.unit)})</label>
+                  <input type="number" min="1" value="${item.order_qty}" onchange="updateReorderQty(${idx}, this.value)" class="w-full text-xs px-2.5 py-1.5 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-[10px] font-semibold mb-0.5" style="color: var(--v-muted);">Supplier / Note</label>
+                  <input type="text" value="${escapeHtml(item.note || "")}" onchange="updateReorderNote(${idx}, this.value)" placeholder="Optional note" class="w-full text-xs px-2.5 py-1.5 rounded-lg border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                </div>
+              </div>
+            </div>`).join("")}
+        </div>`;
+    }
+
     function renderStock() {
+      if (state.showReorderView) return renderReorderView();
       const L = t(), cfg = getShopProfileConfig(), q = state.stockSearch.trim().toLowerCase();
       const filtered = state.products.filter(p => (!state.stockLowOnly || p.is_low_stock) && (state.stockCategory === "All" || p.category === state.stockCategory) && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.brand || "").toLowerCase().includes(q) || (p.variant || "").toLowerCase().includes(q)));
       const lowCount = state.products.filter(p => p.is_low_stock).length;
       return `
         <div class="flex items-center justify-between gap-2">
           <div><h2 class="text-base font-bold">${L.productsStock}</h2><p class="text-xs" style="color: var(--v-muted);">${filtered.length} ${L.itemsWord}</p></div>
-          <button onclick="openAddProductModal()" class="text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>${L.addItem}</span></button>
+          <div class="flex items-center gap-1.5">
+            <button onclick="state.showReorderView=true; render();" class="text-xs font-bold px-3 py-2.5 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">Order List (${state.reorderItems.length})</button>
+            <button onclick="openAddProductModal()" class="text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>${L.addItem}</span></button>
+          </div>
         </div>
         <div class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
           <span style="color: var(--v-muted);">${SVG.search}</span>
@@ -985,9 +1296,10 @@
             }).join("")}
           </div>
           <div class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
-            <div class="grid grid-cols-3 gap-2">
-              <input type="text" value="${escapeHtml(state.customerName)}" oninput="state.customerName = this.value" placeholder="${L.customerOpt}" class="col-span-2 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-              <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <div class="grid grid-cols-12 gap-2">
+              <input type="text" value="${escapeHtml(state.customerName)}" oninput="state.customerName = this.value" placeholder="${L.customerOpt}" class="col-span-5 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <input type="tel" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = this.value" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
             </div>
             <div class="flex items-center justify-between gap-2">
               ${cfg.showGiftWrap ? `<button onclick="state.giftWrap = !state.giftWrap; render();" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.giftWrap ? "background: var(--v-secondary); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${SVG.gift}<span>${L.giftWrap} (+${cur()}${wrapFeeVal()})</span></button>` : `<span></span>`}
@@ -1002,11 +1314,112 @@
             ${state.orders.map(o => `
               <div class="rounded-2xl p-3.5 border space-y-1.5" style="background: var(--v-card); border-color: var(--v-border);">
                 <div class="flex items-center justify-between"><span class="text-sm font-bold">${escapeHtml(o.invoice_number)}</span><span class="text-sm font-bold tabular-nums" style="color: ${o.status === "COMPLETED" ? "var(--v-success)" : "var(--v-danger)"};">${cur()}${Number(o.total_amount).toFixed(0)}</span></div>
-                <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(o.customer_name)} • ${o.payment_mode}${o.gift_wrap_charge > 0 ? " • Gift Wrap" : ""} • ${o.status}</div>
+                <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(o.customer_name)}${o.customer_phone ? " (" + escapeHtml(o.customer_phone) + ")" : ""} • ${o.payment_mode}${o.gift_wrap_charge > 0 ? " • Gift Wrap" : ""} • ${o.status}</div>
                 <div class="text-xs">${o.items.map(i => `${escapeHtml(i.product_name)} × ${i.quantity}`).join(", ")}</div>
-                ${o.status === "COMPLETED" ? `<button onclick="cancelOrder('${o.id}')" class="text-xs font-semibold hover:underline cursor-pointer pt-1" style="color: var(--v-danger);">${L.cancelRestore}</button>` : ""}
+                <div class="flex flex-wrap items-center gap-2 pt-1.5">
+                  <button onclick="shareBillWhatsApp('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>Share on WhatsApp</span></button>
+                  <button onclick="downloadBillReceipt('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>Receipt</span></button>
+                  ${o.status === "COMPLETED" ? `<button onclick="cancelOrder('${o.id}')" class="text-xs font-semibold hover:underline cursor-pointer ml-auto" style="color: var(--v-danger);">${L.cancelRestore}</button>` : ""}
+                </div>
               </div>`).join("")}
           </div>`}`;
+    }
+
+    function renderCustomers() {
+      if (state.selectedCustomerInsights) {
+        const ins = state.selectedCustomerInsights, c = ins.customer;
+        const maxMonth = Math.max(1, ...ins.monthly_buying.map(m => m.total_spent));
+        return `
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">${escapeHtml(c.name)}</h2>
+              <p class="text-xs" style="color: var(--v-muted);">${escapeHtml(c.phone || "No phone")} • ${c.total_orders} orders • Total: ${cur()}${Number(c.total_spent).toFixed(0)}</p>
+            </div>
+            <button onclick="state.selectedCustomerInsights=null; render();" class="text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Back</button>
+          </div>
+          <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+            <h3 class="text-sm font-bold">Regular / Recurring Products</h3>
+            ${ins.recurring_products.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">No completed orders for this customer yet.</p>` : ins.recurring_products.map(rp => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
+                <div>
+                  <div class="font-bold">${escapeHtml(rp.product_name)}</div>
+                  <div style="color: var(--v-muted);">Bought ${rp.times_ordered} time(s) • ${rp.total_units} units total</div>
+                </div>
+                <span class="font-bold tabular-nums">${cur()}${Number(rp.total_spent).toFixed(0)}</span>
+              </div>`).join("")}
+          </section>
+          <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+            <h3 class="text-sm font-bold">Monthly Buying</h3>
+            ${ins.monthly_buying.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">No monthly spend yet.</p>` : ins.monthly_buying.map(m => `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs"><span class="font-semibold">${m.month} (${m.orders_count} bills)</span><span class="font-bold tabular-nums">${cur()}${Number(m.total_spent).toFixed(0)}</span></div>
+                <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--v-subcard);"><div class="h-full rounded-full" style="width: ${Math.round((m.total_spent / maxMonth) * 100)}%; background: var(--v-primary);"></div></div>
+              </div>`).join("")}
+          </section>`;
+      }
+
+      const q = state.custSearch.trim().toLowerCase();
+      const filtered = state.customers.filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || "").includes(q));
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="state.custSubTab='list'; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.custSubTab === 'list' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">Customers (${state.customers.length})</button>
+          <button onclick="state.custSubTab='notify'; render();" class="text-xs font-bold py-2 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer" style="${state.custSubTab === 'notify' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${SVG.bell}<span>Sale / Offers</span></button>
+        </div>
+        ${state.custSubTab === "list" ? `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
+              <span style="color: var(--v-muted);">${SVG.search}</span>
+              <input id="custSearchInput" type="text" value="${escapeHtml(state.custSearch)}" oninput="state.custSearch = this.value; render();" placeholder="Search customer name or phone..." class="w-full text-sm bg-transparent outline-none" />
+            </div>
+            <button onclick="openAddCustomerModal()" class="text-xs font-bold px-3 py-2.5 rounded-xl flex items-center gap-1 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>Add</span></button>
+          </div>
+          <div class="space-y-2">
+            ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">Customers are automatically saved when you create bills with a name or phone!</div>` : filtered.map(c => `
+              <div class="rounded-2xl p-3.5 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-bold">${escapeHtml(c.name)}</div>
+                    <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(c.phone || "No phone saved")} • ${c.total_orders} bills</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-sm font-bold tabular-nums">${cur()}${Number(c.total_spent).toFixed(0)}</div>
+                    <div class="text-[11px]" style="color: var(--v-success);">This month: ${cur()}${Number(c.this_month_spent).toFixed(0)}</div>
+                  </div>
+                </div>
+                <button onclick="openCustomerInsights('${c.id}')" class="w-full text-xs font-semibold py-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View Regular Products &amp; Monthly Buying</button>
+              </div>`).join("")}
+          </div>
+        ` : `
+          <form onsubmit="submitSaleNotification(event)" class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+            <h3 class="text-sm font-bold">Send Sale / Offer Notification</h3>
+            <p class="text-xs" style="color: var(--v-muted);">Create an offer and send it to your saved customers via WhatsApp or export list.</p>
+            <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Offer Title *</label><input name="title" required placeholder="e.g. Weekend 20% OFF Beauty Sale!" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+            <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Message *</label><textarea name="message" required rows="2" placeholder="Visit our shop this weekend for flat 20% off on cosmetics & gift sets!" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"></textarea></div>
+            <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Promo Code (Optional)</label><input name="promoCode" placeholder="e.g. GLOW20" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save &amp; Prepare Offer Notification</button>
+          </form>
+          <div class="space-y-2.5">
+            ${state.campaigns.map(cp => `
+              <div class="rounded-2xl p-3.5 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-bold">${escapeHtml(cp.title)} ${cp.promo_code ? `<span class="text-[11px] px-2 py-0.5 rounded-md ml-1" style="background: var(--v-subcard); color: var(--v-primary);">${escapeHtml(cp.promo_code)}</span>` : ""}</div>
+                    <div class="text-xs mt-0.5" style="color: var(--v-muted);">${escapeHtml(cp.message)}</div>
+                  </div>
+                  <button onclick="downloadCustomerBroadcastCSV('${cp.id}')" class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>CSV</span></button>
+                </div>
+                <div class="text-xs font-semibold" style="color: var(--v-muted);">Send to Customers (${cp.recipients_count} with phone):</div>
+                ${cp.recipients.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">Add 10-digit phone numbers to customers to send via WhatsApp.</p>` : `
+                  <div class="space-y-1.5 max-h-48 overflow-y-auto">
+                    ${cp.recipients.map(r => `
+                      <div class="flex items-center justify-between p-2 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
+                        <span><strong>${escapeHtml(r.name)}</strong> (${escapeHtml(r.phone)})</span>
+                        <button onclick='sendOfferToCustomer(${JSON.stringify(r.phone)}, ${JSON.stringify(r.name)}, ${JSON.stringify(cp.title)}, ${JSON.stringify(cp.message)}, ${JSON.stringify(cp.promo_code)})' class="px-2.5 py-1 rounded-lg text-white font-semibold cursor-pointer" style="background: var(--v-success);">WhatsApp</button>
+                      </div>`).join("")}
+                  </div>`}
+              </div>`).join("")}
+          </div>
+        `}`;
     }
 
     function renderReports() {
@@ -1059,8 +1472,8 @@
       }
 
       const L = t();
-      const tabContent = state.activeTab === "home" ? renderHome() : state.activeTab === "stock" ? renderStock() : state.activeTab === "bill" ? renderBill() : renderReports();
-      const navItems = [["home", SVG.home, L.tabHome], ["stock", SVG.box, L.tabStock], ["bill", SVG.receipt, L.tabBill], ["reports", SVG.chart, L.tabReports]];
+      const tabContent = state.activeTab === "home" ? renderHome() : state.activeTab === "stock" ? renderStock() : state.activeTab === "bill" ? renderBill() : state.activeTab === "customers" ? renderCustomers() : renderReports();
+      const navItems = [["home", SVG.home, L.tabHome], ["stock", SVG.box, L.tabStock], ["bill", SVG.receipt, L.tabBill], ["customers", SVG.users, L.tabCustomers], ["reports", SVG.chart, L.tabReports]];
 
       shell.innerHTML = `
         <header class="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 border shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
@@ -1085,7 +1498,7 @@
         </header>
         ${renderBanner()}
         <main class="space-y-3 pb-20">${tabContent}</main>
-        <nav class="sticky bottom-2 z-20 grid grid-cols-4 gap-1 rounded-2xl p-1.5 border shadow-lg" style="background: var(--v-card); border-color: var(--v-border);">
+        <nav class="sticky bottom-2 z-20 grid grid-cols-5 gap-1 rounded-2xl p-1.5 border shadow-lg" style="background: var(--v-card); border-color: var(--v-border);">
           ${navItems.map(([key, icon, label]) => {
             const active = state.activeTab === key;
             return `<button onclick="state.activeTab='${key}'; render();" class="py-2 px-1 rounded-xl text-xs cursor-pointer flex flex-col items-center gap-1" style="background: ${active ? "var(--v-primary)" : "transparent"}; color: ${active ? "var(--v-primary-fg)" : "var(--v-muted)"}; font-weight: ${active ? "700" : "500"};">${icon}<span>${label}</span></button>`;

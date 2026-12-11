@@ -3,12 +3,19 @@ package com.vendor.billing.data.remote
 import com.vendor.billing.BuildConfig
 import com.vendor.billing.data.model.AnalyticsDashboard
 import com.vendor.billing.data.model.AuthResponse
+import com.vendor.billing.data.model.Campaign
+import com.vendor.billing.data.model.CampaignCreateRequest
+import com.vendor.billing.data.model.CustomerCreateRequest
+import com.vendor.billing.data.model.CustomerInsights
+import com.vendor.billing.data.model.CustomerSummary
 import com.vendor.billing.data.model.LoginRequest
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.OrderCreateRequest
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
 import com.vendor.billing.data.model.ProductUpdateRequest
+import com.vendor.billing.data.model.ReorderItem
+import com.vendor.billing.data.model.ReorderListSaveRequest
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.data.model.ShopUpsertRequest
 import com.vendor.billing.data.model.SignupRequest
@@ -81,6 +88,27 @@ interface VendorApiService {
 
     @GET("api/analytics/stock-movements")
     suspend fun getStockMovements(@Query("date") date: String? = null): List<StockMovement>
+
+    @GET("api/products/reorder-list")
+    suspend fun getReorderList(): List<ReorderItem>
+
+    @PUT("api/products/reorder-list")
+    suspend fun saveReorderList(@Body request: ReorderListSaveRequest): List<ReorderItem>
+
+    @GET("api/customers")
+    suspend fun getCustomers(@Query("search") search: String? = null): List<CustomerSummary>
+
+    @POST("api/customers")
+    suspend fun saveCustomer(@Body request: CustomerCreateRequest): CustomerSummary
+
+    @GET("api/customers/{id}/insights")
+    suspend fun getCustomerInsights(@Path("id") customerId: String): CustomerInsights
+
+    @GET("api/notifications")
+    suspend fun getNotifications(): List<Campaign>
+
+    @POST("api/notifications")
+    suspend fun createNotification(@Body request: CampaignCreateRequest): Campaign
 }
 
 object ApiClient {

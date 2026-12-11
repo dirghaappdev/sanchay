@@ -59,6 +59,9 @@ class FakeCollection:
         self._docs: list[dict[str, Any]] = []
         self._unique_key_tuples = unique_key_tuples
 
+    async def count_documents(self, query: dict[str, Any]) -> int:
+        return sum(1 for d in self._docs if _matches(d, query))
+
     async def insert_one(self, doc: dict[str, Any]) -> InsertResult:
         for key_tuple in self._unique_key_tuples:
             if any(
@@ -109,6 +112,9 @@ class FakeDatabase:
         self.products = FakeCollection(unique_key_tuples=(("shop_id", "sku"),))
         self.orders = FakeCollection(unique_key_tuples=(("shop_id", "invoice_number"),))
         self.stock_movements = FakeCollection()
+        self.customers = FakeCollection()
+        self.campaigns = FakeCollection()
+        self.reorder_drafts = FakeCollection(unique_key_tuples=(("shop_id",),))
 
 
 class SanchayApiTests(unittest.TestCase):
@@ -256,6 +262,139 @@ class SanchayApiTests(unittest.TestCase):
         self.client.put("/api/shop", headers=headers2, json={"shop_name": "Rahul Gifts"})
         list2 = self.client.get("/api/products", headers=headers2).json()
         self.assertEqual(len(list2), 0)
+
+    def test_reorder_customer_insights_and_offer_notifications(self) -> None:
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Meera", "identifier": "meera@sanchay.in", "password": "password123"},
+        )
+        self.assertEqual(signup.status_code, 201, signup.text)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Meera General Store", "shop_type": "Grocery & Kirana"},
+        )
+
+        # Create a low-stock product (stock 2 <= threshold 5) and a healthy-stock product
+        low_prod = self.client.post(
+            "/api/products",
+            headers=headers,
+            json={
+                "sku": "RICE-5K",
+                "name": "Basmati Rice",
+                "category": "Staples",
+                "cost_price": 400.0,
+                "selling_price": 500.0,
+                "stock_qty": 2,
+                "low_stock_threshold": 5,
+            },
+        ).json()
+        ok_prod = self.client.post(
+            "/api/products",
+            headers=headers,
+            json={
+                "sku": "OIL-1L",
+                "name": "Mustard Oil",
+                "category": "Staples",
+                "cost_price": 120.0,
+                "selling_price": 160.0,
+                "stock_qty": 20,
+                "low_stock_threshold": 5,
+            },
+        ).json()
+
+        # Verify auto-prepared reorder list contains low-stock item
+        reorder = self.client.get("/api/products/reorder-list", headers=headers)
+        self.assertEqual(reorder.status_code, 200, reorder.text)
+        reorder_items = reorder.json()
+        self.assertEqual(len(reorder_items), 1)
+        self.assertEqual(reorder_items[0]["product_id"], low_prod["id"])
+
+        # Edit and persist reorder draft + custom item
+        saved_reorder = self.client.put(
+            "/api/products/reorder-list",
+            headers=headers,
+            json={
+                "items": [
+                    {
+                        "product_id": low_prod["id"],
+                        "sku": low_prod["sku"],
+                        "product_name": low_prod["name"],
+                        "current_stock": low_prod["stock_qty"],
+                        "order_qty": 25,
+                        "unit": "pcs",
+                        "note": "Urgent wholesaler call",
+                    }
+                ]
+            },
+        )
+        self.assertEqual(saved_reorder.status_code, 200, saved_reorder.text)
+        self.assertEqual(saved_reorder.json()[0]["order_qty"], 25)
+        self.assertEqual(saved_reorder.json()[0]["note"], "Urgent wholesaler call")
+
+        # Create two orders for same customer with phone -> auto-upserts customer
+        o1 = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={
+                "customer_name": "Kiran Patel",
+                "customer_phone": "9876543210",
+                "items": [{"product_id": ok_prod["id"], "quantity": 2}],
+                "payment_mode": "UPI",
+            },
+        )
+        self.assertEqual(o1.status_code, 201, o1.text)
+        self.assertEqual(o1.json()["customer_phone"], "9876543210")
+
+        o2 = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={
+                "customer_name": "Kiran Patel",
+                "customer_phone": "9876543210",
+                "items": [
+                    {"product_id": ok_prod["id"], "quantity": 1},
+                    {"product_id": low_prod["id"], "quantity": 1},
+                ],
+                "payment_mode": "CASH",
+            },
+        )
+        self.assertEqual(o2.status_code, 201, o2.text)
+
+        # Customer list & insights (recurring products + monthly buying)
+        customers_resp = self.client.get("/api/customers", headers=headers)
+        self.assertEqual(customers_resp.status_code, 200, customers_resp.text)
+        customers = customers_resp.json()
+        self.assertEqual(len(customers), 1)
+        cust = customers[0]
+        self.assertEqual(cust["phone"], "9876543210")
+        self.assertEqual(cust["total_orders"], 2)
+        self.assertEqual(cust["total_spent"], 980.0)
+
+        insights_resp = self.client.get(f"/api/customers/{cust['id']}/insights", headers=headers)
+        self.assertEqual(insights_resp.status_code, 200, insights_resp.text)
+        insights = insights_resp.json()
+        self.assertEqual(insights["recurring_products"][0]["product_name"], "Mustard Oil")
+        self.assertEqual(insights["recurring_products"][0]["times_ordered"], 2)
+        self.assertEqual(insights["recurring_products"][0]["total_units"], 3)
+        self.assertEqual(len(insights["monthly_buying"]), 1)
+        self.assertEqual(insights["monthly_buying"][0]["total_spent"], 980.0)
+
+        # Sale / offer notification campaign
+        offer_resp = self.client.post(
+            "/api/notifications",
+            headers=headers,
+            json={"title": "Festive Mega Sale", "message": "Flat 15% off on staples", "promo_code": "FEST15"},
+        )
+        self.assertEqual(offer_resp.status_code, 201, offer_resp.text)
+        offer = offer_resp.json()
+        self.assertEqual(offer["recipients_count"], 1)
+        self.assertEqual(offer["recipients"][0]["phone"], "9876543210")
+
+        all_offers = self.client.get("/api/notifications", headers=headers)
+        self.assertEqual(all_offers.status_code, 200)
+        self.assertEqual(len(all_offers.json()), 1)
 
     def test_sqlite_disk_persistence_survives_restart(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -221,6 +221,19 @@ class OrderCreate(BaseModel):
     tax_percent: Optional[float] = Field(default=None, ge=0, le=100)
     payment_mode: PaymentMode = PaymentMode.CASH
 
+    @field_validator("customer_phone")
+    @classmethod
+    def validate_order_phone(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        digits = re.sub(r"[\s\-()]+", "", cleaned)
+        if digits.startswith("+91") and len(digits) == 13:
+            digits = digits[3:]
+        if not PHONE_RE.match(digits):
+            raise ValueError("Customer phone must be a valid 10-digit mobile number.")
+        return digits
+
 
 class OrderItemOut(BaseModel):
     product_id: str
@@ -283,3 +296,107 @@ class AnalyticsDashboardOut(BaseModel):
     top_demanding_products: list[ProductDemandOut]
     low_stock_products: list[ProductOut]
     revenue_trend: list[RevenueTrendPoint]
+
+
+class ReorderItemIn(BaseModel):
+    product_id: str
+    sku: str = ""
+    product_name: str
+    current_stock: int = 0
+    order_qty: int = Field(..., ge=1)
+    unit: str = "pcs"
+    note: str = ""
+
+
+class ReorderListSaveRequest(BaseModel):
+    items: list[ReorderItemIn]
+
+
+class ReorderItemOut(BaseModel):
+    product_id: str
+    sku: str
+    product_name: str
+    brand: str = ""
+    current_stock: int
+    low_stock_threshold: int
+    order_qty: int
+    unit: str
+    estimated_cost: float
+    note: str = ""
+
+
+class CustomerCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    phone: str = Field(default="", max_length=24)
+    notes: str = Field(default="", max_length=250)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_cust_phone(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        digits = re.sub(r"[\s\-()]+", "", cleaned)
+        if digits.startswith("+91") and len(digits) == 13:
+            digits = digits[3:]
+        if not PHONE_RE.match(digits):
+            raise ValueError("Customer phone must be a valid 10-digit mobile number.")
+        return digits
+
+
+class CustomerOut(BaseModel):
+    id: str
+    shop_id: str
+    name: str
+    phone: str
+    notes: str
+    total_orders: int
+    total_spent: float
+    this_month_spent: float
+    last_order_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class RecurringProductOut(BaseModel):
+    product_id: str
+    sku: str
+    product_name: str
+    times_ordered: int
+    total_units: int
+    total_spent: float
+    last_bought_at: datetime
+
+
+class MonthlySpendPoint(BaseModel):
+    month: str
+    orders_count: int
+    total_spent: float
+
+
+class CustomerInsightsOut(BaseModel):
+    customer: CustomerOut
+    recurring_products: list[RecurringProductOut]
+    monthly_buying: list[MonthlySpendPoint]
+
+
+class CampaignCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=120)
+    message: str = Field(..., min_length=4, max_length=600)
+    promo_code: str = Field(default="", max_length=32)
+
+
+class CampaignRecipientOut(BaseModel):
+    customer_id: str
+    name: str
+    phone: str
+
+
+class CampaignOut(BaseModel):
+    id: str
+    shop_id: str
+    title: str
+    message: str
+    promo_code: str
+    recipients_count: int
+    recipients: list[CampaignRecipientOut]
+    created_at: datetime

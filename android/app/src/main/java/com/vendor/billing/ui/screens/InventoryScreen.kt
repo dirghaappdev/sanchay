@@ -32,31 +32,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
+import com.vendor.billing.data.model.ReorderItem
+import com.vendor.billing.data.model.ReorderItemInput
+import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.ui.i18n.AppStrings
 import com.vendor.billing.ui.model.ShopCategoryConfig
 import com.vendor.billing.ui.theme.LocalVendorColors
+import com.vendor.billing.ui.util.formatReorderText
+import com.vendor.billing.ui.util.openWhatsAppShare
 
 @Composable
 fun InventoryScreen(
     products: List<Product>,
+    reorderItems: List<ReorderItem>,
     searchQuery: String,
+    shopProfile: ShopProfile,
     categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onSearchChange: (String) -> Unit,
     onAddProduct: (ProductCreateRequest) -> Unit,
     onUpdatePrice: (productId: String, newPrice: Double) -> Unit,
-    onAdjustStock: (productId: String, delta: Int, type: String, note: String) -> Unit
+    onAdjustStock: (productId: String, delta: Int, type: String, note: String) -> Unit,
+    onSaveReorderList: (List<ReorderItemInput>) -> Unit
 ) {
     val vc = LocalVendorColors.current
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var showReorderView by remember { mutableStateOf(false) }
     var lowStockOnly by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("All") }
     var priceEditTarget by remember { mutableStateOf<Product?>(null) }
     var stockEditTarget by remember { mutableStateOf<Product?>(null) }
+    var reorderQtys by remember(reorderItems) {
+        mutableStateOf(reorderItems.associate { it.productId to it.orderQty.toString() })
+    }
+    var reorderNotes by remember(reorderItems) {
+        mutableStateOf(reorderItems.associate { it.productId to it.note })
+    }
 
     val categories = categoryConfig.productCategories
     val displayed = remember(products, lowStockOnly, selectedCategory) {
@@ -98,6 +115,111 @@ fun InventoryScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !showReorderView,
+                onClick = { showReorderView = false },
+                label = { Text(strings.tabStock) }
+            )
+            FilterChip(
+                selected = showReorderView,
+                onClick = { showReorderView = true },
+                label = { Text("Order List (${reorderItems.size})") }
+            )
+        }
+
+        if (showReorderView) {
+            Spacer(modifier = Modifier.height(8.dp))
+            val currentReorderModels = reorderItems.map { item ->
+                val qty = (reorderQtys[item.productId]?.toIntOrNull() ?: item.orderQty).coerceAtLeast(1)
+                val note = reorderNotes[item.productId] ?: item.note
+                item.copy(orderQty = qty, note = note)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        onSaveReorderList(
+                            currentReorderModels.map {
+                                ReorderItemInput(
+                                    productId = it.productId,
+                                    sku = it.sku,
+                                    productName = it.productName,
+                                    currentStock = it.currentStock,
+                                    orderQty = it.orderQty,
+                                    unit = it.unit,
+                                    note = it.note
+                                )
+                            }
+                        )
+                    },
+                    enabled = currentReorderModels.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text("Save List") }
+                OutlinedButton(
+                    onClick = {
+                        openWhatsAppShare(context, "", formatReorderText(shopProfile, currentReorderModels))
+                    },
+                    enabled = currentReorderModels.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text("Share WhatsApp") }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (currentReorderModels.isEmpty()) {
+                Text(
+                    "All stock levels are healthy. Low-stock items will appear here automatically.",
+                    color = vc.mutedText,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(currentReorderModels, key = { it.productId }) { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = vc.cardBg),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.productName, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Stock: ${item.currentStock} ${item.unit} • Min: ${item.lowStockThreshold}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = vc.danger
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = reorderQtys[item.productId] ?: item.orderQty.toString(),
+                                        onValueChange = { v -> reorderQtys = reorderQtys + (item.productId to v) },
+                                        label = { Text("Order Qty (${item.unit})") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(0.9f)
+                                    )
+                                    OutlinedTextField(
+                                        value = reorderNotes[item.productId] ?: item.note,
+                                        onValueChange = { v -> reorderNotes = reorderNotes + (item.productId to v) },
+                                        label = { Text("Supplier / Note") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1.3f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         Spacer(modifier = Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories) { cat ->
@@ -201,6 +323,7 @@ fun InventoryScreen(
                     }
                 }
             }
+        }
         }
     }
 

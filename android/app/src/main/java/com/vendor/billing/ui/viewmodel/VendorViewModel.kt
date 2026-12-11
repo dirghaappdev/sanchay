@@ -4,11 +4,16 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vendor.billing.data.model.AnalyticsDashboard
+import com.vendor.billing.data.model.Campaign
+import com.vendor.billing.data.model.CustomerInsights
+import com.vendor.billing.data.model.CustomerSummary
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.OrderCreateRequest
 import com.vendor.billing.data.model.OrderItemRequest
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
+import com.vendor.billing.data.model.ReorderItem
+import com.vendor.billing.data.model.ReorderItemInput
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.data.model.ShopUpsertRequest
 import com.vendor.billing.data.model.StockMovement
@@ -35,6 +40,10 @@ data class VendorUiState(
     val orders: List<Order> = emptyList(),
     val dashboard: AnalyticsDashboard? = null,
     val stockMovements: List<StockMovement> = emptyList(),
+    val reorderItems: List<ReorderItem> = emptyList(),
+    val customers: List<CustomerSummary> = emptyList(),
+    val selectedCustomerInsights: CustomerInsights? = null,
+    val campaigns: List<Campaign> = emptyList(),
     val cartQuantities: Map<String, Int> = emptyMap(),
     val searchQuery: String = "",
     val isDarkTheme: Boolean = false,
@@ -170,15 +179,19 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                 val dashboard = repository.loadDashboard()
                 val orders = repository.loadOrders()
                 val movements = repository.loadStockMovements()
-                Triple(products, dashboard, Pair(orders, movements))
-            }.onSuccess { (products, dashboard, ordersAndMovements) ->
+                val reorder = repository.loadReorderList()
+                val customers = repository.loadCustomers()
+                val campaigns = repository.loadNotifications()
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         products = products,
                         dashboard = dashboard,
-                        orders = ordersAndMovements.first,
-                        stockMovements = ordersAndMovements.second
+                        orders = orders,
+                        stockMovements = movements,
+                        reorderItems = reorder,
+                        customers = customers,
+                        campaigns = campaigns
                     )
                 }
             }.onFailure { err ->
@@ -249,6 +262,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun submitBill(
         customerName: String,
+        customerPhone: String = "",
         discount: Double,
         paymentMode: String,
         giftWrapCharge: Double = 0.0
@@ -267,6 +281,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                 repository.createOrder(
                     OrderCreateRequest(
                         customerName = customerName.ifBlank { "Walk-in Customer" },
+                        customerPhone = customerPhone.trim(),
                         items = items,
                         giftWrapCharge = giftWrapCharge,
                         discountAmount = discount,
@@ -311,6 +326,64 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setLanguage(language: AppLanguage) {
         _uiState.update { it.copy(language = language) }
+    }
+
+    fun saveReorderList(items: List<ReorderItemInput>) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.saveReorderList(items) }
+                .onSuccess { list ->
+                    _uiState.update { it.copy(isLoading = false, reorderItems = list, statusMessage = "Order list saved") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun addCustomer(name: String, phone: String, notes: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.addCustomer(name, phone, notes) }
+                .onSuccess {
+                    _uiState.update { it.copy(statusMessage = "Customer saved") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun openCustomerInsights(customerId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.loadCustomerInsights(customerId) }
+                .onSuccess { ins ->
+                    _uiState.update { it.copy(isLoading = false, selectedCustomerInsights = ins) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun clearCustomerInsights() {
+        _uiState.update { it.copy(selectedCustomerInsights = null) }
+    }
+
+    fun sendOfferNotification(title: String, message: String, promoCode: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.createNotification(title, message, promoCode) }
+                .onSuccess { c ->
+                    _uiState.update { it.copy(statusMessage = "Offer saved for ${c.recipientsCount} customers") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
     }
 
     fun clearMessages() {

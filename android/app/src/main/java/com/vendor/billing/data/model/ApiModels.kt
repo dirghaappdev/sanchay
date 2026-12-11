@@ -150,6 +150,7 @@ data class Order(
     val id: String,
     @SerializedName("invoice_number") val invoiceNumber: String,
     @SerializedName("customer_name") val customerName: String,
+    @SerializedName("customer_phone") val customerPhone: String = "",
     val items: List<OrderItem>,
     val subtotal: Double,
     @SerializedName("gift_wrap_charge") val giftWrapCharge: Double = 0.0,
@@ -195,4 +196,91 @@ data class AnalyticsDashboard(
     @SerializedName("top_demanding_products") val topDemandingProducts: List<ProductDemand>,
     @SerializedName("low_stock_products") val lowStockProducts: List<Product>,
     @SerializedName("revenue_trend") val revenueTrend: List<RevenueTrendPoint>
+)
+
+data class ReorderItem(
+    @SerializedName("product_id") val productId: String,
+    val sku: String,
+    @SerializedName("product_name") val productName: String,
+    val brand: String = "",
+    @SerializedName("current_stock") val currentStock: Int,
+    @SerializedName("low_stock_threshold") val lowStockThreshold: Int,
+    @SerializedName("order_qty") val orderQty: Int,
+    val unit: String = "pcs",
+    @SerializedName("estimated_cost") val estimatedCost: Double = 0.0,
+    val note: String = ""
+)
+
+data class ReorderItemInput(
+    @SerializedName("product_id") val productId: String,
+    val sku: String = "",
+    @SerializedName("product_name") val productName: String,
+    @SerializedName("current_stock") val currentStock: Int = 0,
+    @SerializedName("order_qty") val orderQty: Int,
+    val unit: String = "pcs",
+    val note: String = ""
+)
+
+data class ReorderListSaveRequest(
+    val items: List<ReorderItemInput>
+)
+
+data class CustomerCreateRequest(
+    val name: String,
+    val phone: String = "",
+    val notes: String = ""
+)
+
+data class CustomerSummary(
+    val id: String,
+    val name: String,
+    val phone: String,
+    val notes: String,
+    @SerializedName("total_orders") val totalOrders: Int,
+    @SerializedName("total_spent") val totalSpent: Double,
+    @SerializedName("this_month_spent") val thisMonthSpent: Double,
+    @SerializedName("last_order_at") val lastOrderAt: String? = null
+)
+
+data class RecurringProduct(
+    @SerializedName("product_id") val productId: String,
+    val sku: String,
+    @SerializedName("product_name") val productName: String,
+    @SerializedName("times_ordered") val timesOrdered: Int,
+    @SerializedName("total_units") val totalUnits: Int,
+    @SerializedName("total_spent") val totalSpent: Double
+)
+
+data class MonthlySpend(
+    val month: String,
+    @SerializedName("orders_count") val ordersCount: Int,
+    @SerializedName("total_spent") val totalSpent: Double
+)
+
+data class CustomerInsights(
+    val customer: CustomerSummary,
+    @SerializedName("recurring_products") val recurringProducts: List<RecurringProduct>,
+    @SerializedName("monthly_buying") val monthlyBuying: List<MonthlySpend>
+)
+
+data class CampaignCreateRequest(
+    val title: String,
+    val message: String,
+    @SerializedName("promo_code") val promoCode: String = ""
+)
+
+data class CampaignRecipient(
+    @SerializedName("customer_id") val customerId: String,
+    val name: String,
+    val phone: String
+)
+
+data class Campaign(
+    val id: String,
+    val title: String,
+    val message: String,
+    @SerializedName("promo_code") val promoCode: String,
+    @SerializedName("recipients_count") val recipientsCount: Int,
+    val recipients: List<CampaignRecipient>,
+    @SerializedName("created_at") val createdAt: String
 )

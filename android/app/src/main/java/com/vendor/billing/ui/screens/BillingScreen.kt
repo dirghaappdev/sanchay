@@ -28,13 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.Product
+import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.ui.i18n.AppStrings
 import com.vendor.billing.ui.model.ShopCategoryConfig
 import com.vendor.billing.ui.theme.LocalVendorColors
+import com.vendor.billing.ui.util.formatBillReceipt
+import com.vendor.billing.ui.util.openWhatsAppShare
 import java.util.Locale
 
 @Composable
@@ -43,16 +47,19 @@ fun BillingScreen(
     orders: List<Order>,
     cartQuantities: Map<String, Int>,
     giftWrapFeeDefault: Double,
+    shopProfile: ShopProfile,
     categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onQuantityChange: (productId: String, qty: Int) -> Unit,
-    onSubmitBill: (customerName: String, discount: Double, paymentMode: String, giftWrapCharge: Double) -> Unit,
+    onSubmitBill: (customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double) -> Unit,
     onCancelOrder: (orderId: String) -> Unit
 ) {
     val vc = LocalVendorColors.current
+    val context = LocalContext.current
     var showHistory by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
+    var customerPhone by remember { mutableStateOf("") }
     var discountInput by remember { mutableStateOf("0") }
     var giftWrapEnabled by remember { mutableStateOf(false) }
     var paymentMode by remember { mutableStateOf("CASH") }
@@ -174,14 +181,21 @@ fun BillingScreen(
                             onValueChange = { customerName = it },
                             placeholder = { Text(strings.customerOptional) },
                             singleLine = true,
-                            modifier = Modifier.weight(1.2f)
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = customerPhone,
+                            onValueChange = { customerPhone = it },
+                            placeholder = { Text("Phone (10-digit)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = discountInput,
                             onValueChange = { discountInput = it },
                             label = { Text(strings.discountLabel) },
                             singleLine = true,
-                            modifier = Modifier.weight(0.7f)
+                            modifier = Modifier.weight(0.75f)
                         )
                     }
                     if (categoryConfig.showGiftWrap) {
@@ -206,8 +220,9 @@ fun BillingScreen(
                         Spacer(modifier = Modifier.weight(1f))
                         Button(
                             onClick = {
-                                onSubmitBill(customerName, discount, paymentMode, giftWrapFee)
+                                onSubmitBill(customerName, customerPhone, discount, paymentMode, giftWrapFee)
                                 customerName = ""
+                                customerPhone = ""
                                 discountInput = "0"
                                 giftWrapEnabled = false
                             },
@@ -247,8 +262,9 @@ fun BillingScreen(
                                     color = if (order.status == "COMPLETED") vc.success else vc.danger
                                 )
                             }
+                            val phonePart = if (order.customerPhone.isNotBlank()) " (${order.customerPhone})" else ""
                             Text(
-                                text = "${order.customerName} • ${order.paymentMode} • ${order.status}",
+                                text = "${order.customerName}$phonePart • ${order.paymentMode} • ${order.status}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = vc.mutedText
                             )
@@ -257,9 +273,29 @@ fun BillingScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
-                            if (order.status == "COMPLETED") {
-                                TextButton(onClick = { onCancelOrder(order.id) }) {
-                                    Text(strings.cancelAndRestore, color = vc.danger)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        openWhatsAppShare(
+                                            context,
+                                            order.customerPhone,
+                                            formatBillReceipt(shopProfile, order)
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Share WhatsApp")
+                                }
+                                if (order.status == "COMPLETED") {
+                                    TextButton(onClick = { onCancelOrder(order.id) }) {
+                                        Text(strings.cancelAndRestore, color = vc.danger)
+                                    }
                                 }
                             }
                         }

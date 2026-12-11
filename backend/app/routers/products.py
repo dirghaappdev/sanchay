@@ -11,6 +11,8 @@ from app.models.schemas import (
     ProductCreate,
     ProductOut,
     ProductUpdate,
+    ReorderItemOut,
+    ReorderListSaveRequest,
     StockAdjustmentCreate,
     StockMovementOut,
 )
@@ -131,6 +133,86 @@ async def list_products(
     if low_stock_only:
         products = [p for p in products if p.is_low_stock]
     return products
+
+
+@router.get("/reorder-list", response_model=list[ReorderItemOut])
+async def get_reorder_list(
+    shop: dict[str, Any] = Depends(get_current_shop),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> list[ReorderItemOut]:
+    shop_id = str(shop["_id"])
+    draft = await db.reorder_drafts.find_one({"shop_id": shop_id})
+    saved_by_pid = {
+        item["product_id"]: item for item in (draft.get("items", []) if draft else [])
+    }
+
+    docs = await db.products.find({"shop_id": shop_id, "is_active": True}).sort("stock_qty", 1).to_list(length=500)
+    product_map = {str(d["_id"]): d for d in docs}
+    result: list[ReorderItemOut] = []
+
+    for doc in docs:
+        pid = str(doc["_id"])
+        stock_qty = int(doc.get("stock_qty", 0))
+        threshold = int(doc.get("low_stock_threshold", 5))
+        saved = saved_by_pid.get(pid)
+        if stock_qty <= threshold or saved:
+            suggested = max(10, threshold * 2 - stock_qty)
+            order_qty = int(saved["order_qty"]) if saved else suggested
+            cost_price = float(doc.get("cost_price", 0.0))
+            result.append(
+                ReorderItemOut(
+                    product_id=pid,
+                    sku=doc["sku"],
+                    product_name=doc["name"],
+                    brand=doc.get("brand", ""),
+                    current_stock=stock_qty,
+                    low_stock_threshold=threshold,
+                    order_qty=order_qty,
+                    unit=doc.get("unit", "pcs"),
+                    estimated_cost=round(cost_price * order_qty, 2),
+                    note=saved.get("note", "") if saved else "",
+                )
+            )
+    # Include custom manual items that may not match active product IDs
+    for pid, saved in saved_by_pid.items():
+        if pid not in product_map:
+            result.append(
+                ReorderItemOut(
+                    product_id=pid,
+                    sku=saved.get("sku", ""),
+                    product_name=saved["product_name"],
+                    brand="",
+                    current_stock=int(saved.get("current_stock", 0)),
+                    low_stock_threshold=0,
+                    order_qty=int(saved["order_qty"]),
+                    unit=saved.get("unit", "pcs"),
+                    estimated_cost=0.0,
+                    note=saved.get("note", ""),
+                )
+            )
+    return result
+
+
+@router.put("/reorder-list", response_model=list[ReorderItemOut])
+async def save_reorder_list(
+    payload: ReorderListSaveRequest,
+    shop: dict[str, Any] = Depends(get_current_shop),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> list[ReorderItemOut]:
+    shop_id = str(shop["_id"])
+    items_data = [item.model_dump() for item in payload.items]
+    existing = await db.reorder_drafts.find_one({"shop_id": shop_id})
+    now = utc_now()
+    if existing:
+        await db.reorder_drafts.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"items": items_data, "updated_at": now}},
+        )
+    else:
+        await db.reorder_drafts.insert_one(
+            {"shop_id": shop_id, "items": items_data, "updated_at": now}
+        )
+    return await get_reorder_list(shop=shop, db=db)
 
 
 @router.get("/{product_id}", response_model=ProductOut)

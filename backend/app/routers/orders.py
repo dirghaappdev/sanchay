@@ -7,6 +7,7 @@ from pymongo import ReturnDocument
 
 from app.database import get_database
 from app.models.schemas import MovementType, OrderCreate, OrderOut, OrderStatus
+from app.routers.customers import upsert_customer_from_order
 from app.routers.products import record_stock_movement
 from app.security import get_current_shop
 from app.utils import parse_object_id, parse_utc_day_range, serialize_order, utc_now
@@ -101,8 +102,16 @@ async def create_order(
     total_amount = round(taxable_amount + tax_amount, 2)
     estimated_profit = round(taxable_amount - total_cost, 2)
 
+    customer_id = await upsert_customer_from_order(
+        db=db,
+        shop_id=shop_id,
+        customer_name=payload.customer_name,
+        customer_phone=payload.customer_phone,
+    )
+
     order_doc = {
         "shop_id": shop_id,
+        "customer_id": customer_id,
         "invoice_number": _generate_invoice_number(shop.get("invoice_prefix", "SNC")),
         "customer_name": payload.customer_name.strip() or "Walk-in Customer",
         "customer_phone": payload.customer_phone.strip(),

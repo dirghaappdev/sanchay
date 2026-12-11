@@ -2,12 +2,20 @@ package com.vendor.billing.data.repository
 
 import com.vendor.billing.data.model.AnalyticsDashboard
 import com.vendor.billing.data.model.AuthResponse
+import com.vendor.billing.data.model.Campaign
+import com.vendor.billing.data.model.CampaignCreateRequest
+import com.vendor.billing.data.model.CustomerCreateRequest
+import com.vendor.billing.data.model.CustomerInsights
+import com.vendor.billing.data.model.CustomerSummary
 import com.vendor.billing.data.model.LoginRequest
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.OrderCreateRequest
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
 import com.vendor.billing.data.model.ProductUpdateRequest
+import com.vendor.billing.data.model.ReorderItem
+import com.vendor.billing.data.model.ReorderItemInput
+import com.vendor.billing.data.model.ReorderListSaveRequest
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.data.model.ShopUpsertRequest
 import com.vendor.billing.data.model.SignupRequest
@@ -54,4 +62,23 @@ class VendorRepository(
     suspend fun loadDashboard(): AnalyticsDashboard = api.getDashboard()
 
     suspend fun loadStockMovements(): List<StockMovement> = api.getStockMovements()
+
+    suspend fun loadReorderList(): List<ReorderItem> = api.getReorderList()
+
+    suspend fun saveReorderList(items: List<ReorderItemInput>): List<ReorderItem> =
+        api.saveReorderList(ReorderListSaveRequest(items))
+
+    suspend fun loadCustomers(search: String? = null): List<CustomerSummary> =
+        api.getCustomers(search = search?.takeIf { it.isNotBlank() })
+
+    suspend fun addCustomer(name: String, phone: String, notes: String): CustomerSummary =
+        api.saveCustomer(CustomerCreateRequest(name, phone, notes))
+
+    suspend fun loadCustomerInsights(customerId: String): CustomerInsights =
+        api.getCustomerInsights(customerId)
+
+    suspend fun loadNotifications(): List<Campaign> = api.getNotifications()
+
+    suspend fun createNotification(title: String, message: String, promoCode: String): Campaign =
+        api.createNotification(CampaignCreateRequest(title, message, promoCode))
 }
