@@ -6,44 +6,84 @@
   <title>Sanchay — Live Billing &amp; Inventory</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    #appRoot[data-mode="light"] {
-      --v-bg: #fdf2f8;
-      --v-card: #ffffff;
-      --v-subcard: #faf5ff;
-      --v-border: #f3e8ff;
-      --v-text: #1e1024;
-      --v-muted: #6b567a;
-      --v-primary: #db2777;
-      --v-primary-fg: #ffffff;
-      --v-secondary: #7c3aed;
+    #appRoot {
       --v-success: #059669;
       --v-success-bg: #d1fae5;
       --v-danger: #e11d48;
       --v-danger-bg: #ffe4e6;
       --v-blue: #0284c7;
-      --v-hero: linear-gradient(135deg, #db2777 0%, #9333ea 55%, #f59e0b 100%);
     }
     #appRoot[data-mode="dark"] {
-      --v-bg: #110b1c;
-      --v-card: #1a1429;
-      --v-subcard: #241b38;
-      --v-border: #33274f;
-      --v-text: #fdf4ff;
-      --v-muted: #a79fc2;
-      --v-primary: #f472b6;
-      --v-primary-fg: #3b0722;
-      --v-secondary: #a78bfa;
       --v-success: #34d399;
       --v-success-bg: rgba(16, 185, 129, 0.16);
       --v-danger: #fb7185;
       --v-danger-bg: rgba(244, 63, 94, 0.18);
       --v-blue: #38bdf8;
-      --v-hero: linear-gradient(135deg, #be185d 0%, #6d28d9 60%, #d97706 100%);
+    }
+
+    /* Palette 1: Rose Plum */
+    #appRoot[data-palette="rose"][data-mode="light"] {
+      --v-bg: #fdf2f8; --v-card: #ffffff; --v-subcard: #faf5ff; --v-border: #f3e8ff;
+      --v-text: #1e1024; --v-muted: #6b567a; --v-primary: #db2777; --v-primary-fg: #ffffff;
+      --v-secondary: #7c3aed; --v-hero: linear-gradient(135deg, #db2777 0%, #9333ea 55%, #f59e0b 100%);
+    }
+    #appRoot[data-palette="rose"][data-mode="dark"] {
+      --v-bg: #110b1c; --v-card: #1a1429; --v-subcard: #241b38; --v-border: #33274f;
+      --v-text: #fdf4ff; --v-muted: #a79fc2; --v-primary: #f472b6; --v-primary-fg: #3b0722;
+      --v-secondary: #a78bfa; --v-hero: linear-gradient(135deg, #be185d 0%, #6d28d9 60%, #d97706 100%);
+    }
+
+    /* Palette 2: Emerald Mint */
+    #appRoot[data-palette="emerald"][data-mode="light"] {
+      --v-bg: #ecfdf5; --v-card: #ffffff; --v-subcard: #f0fdfa; --v-border: #ccfbf1;
+      --v-text: #06281e; --v-muted: #4b6b61; --v-primary: #059669; --v-primary-fg: #ffffff;
+      --v-secondary: #0d9488; --v-hero: linear-gradient(135deg, #059669 0%, #0d9488 60%, #0284c7 100%);
+    }
+    #appRoot[data-palette="emerald"][data-mode="dark"] {
+      --v-bg: #071914; --v-card: #0e241d; --v-subcard: #14332a; --v-border: #1e473b;
+      --v-text: #ecfdf5; --v-muted: #8fb8aa; --v-primary: #34d399; --v-primary-fg: #022c22;
+      --v-secondary: #2dd4bf; --v-hero: linear-gradient(135deg, #047857 0%, #0f766e 60%, #0369a1 100%);
+    }
+
+    /* Palette 3: Royal Indigo */
+    #appRoot[data-palette="indigo"][data-mode="light"] {
+      --v-bg: #eef2ff; --v-card: #ffffff; --v-subcard: #f5f7ff; --v-border: #e0e7ff;
+      --v-text: #0f172a; --v-muted: #5b6782; --v-primary: #4f46e5; --v-primary-fg: #ffffff;
+      --v-secondary: #ec4899; --v-hero: linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #ec4899 100%);
+    }
+    #appRoot[data-palette="indigo"][data-mode="dark"] {
+      --v-bg: #0b1120; --v-card: #161f33; --v-subcard: #1e293b; --v-border: #293548;
+      --v-text: #f8fafc; --v-muted: #94a3b8; --v-primary: #818cf8; --v-primary-fg: #1e1b4b;
+      --v-secondary: #f472b6; --v-hero: linear-gradient(135deg, #4338ca 0%, #6d28d9 60%, #db2777 100%);
+    }
+
+    /* Palette 4: Sunset Amber */
+    #appRoot[data-palette="amber"][data-mode="light"] {
+      --v-bg: #fff7ed; --v-card: #ffffff; --v-subcard: #fffbeb; --v-border: #fed7aa;
+      --v-text: #271306; --v-muted: #7c5840; --v-primary: #ea580c; --v-primary-fg: #ffffff;
+      --v-secondary: #db2777; --v-hero: linear-gradient(135deg, #ea580c 0%, #d97706 55%, #db2777 100%);
+    }
+    #appRoot[data-palette="amber"][data-mode="dark"] {
+      --v-bg: #1a0f08; --v-card: #26160c; --v-subcard: #331e11; --v-border: #4a2d1b;
+      --v-text: #fff7ed; --v-muted: #cfa98f; --v-primary: #fb923c; --v-primary-fg: #431407;
+      --v-secondary: #f472b6; --v-hero: linear-gradient(135deg, #c2410c 0%, #b45309 55%, #be185d 100%);
+    }
+
+    /* Palette 5: Ocean Teal */
+    #appRoot[data-palette="ocean"][data-mode="light"] {
+      --v-bg: #ecfeff; --v-card: #ffffff; --v-subcard: #f0f9ff; --v-border: #bae6fd;
+      --v-text: #082032; --v-muted: #4c6d82; --v-primary: #0891b2; --v-primary-fg: #ffffff;
+      --v-secondary: #2563eb; --v-hero: linear-gradient(135deg, #0891b2 0%, #2563eb 60%, #6366f1 100%);
+    }
+    #appRoot[data-palette="ocean"][data-mode="dark"] {
+      --v-bg: #071622; --v-card: #0e2233; --v-subcard: #153047; --v-border: #1e4261;
+      --v-text: #f0f9ff; --v-muted: #93b5cc; --v-primary: #22d3ee; --v-primary-fg: #083344;
+      --v-secondary: #60a5fa; --v-hero: linear-gradient(135deg, #0e7490 0%, #1d4ed8 60%, #4338ca 100%);
     }
   </style>
 </head>
 <body class="m-0 p-0 antialiased">
-  <div id="appRoot" data-mode="light" class="min-h-screen p-3 md:p-5 transition-colors" style="background: var(--v-bg); color: var(--v-text);">
+  <div id="appRoot" data-mode="light" data-palette="rose" class="min-h-screen p-3 md:p-5 transition-colors" style="background: var(--v-bg); color: var(--v-text);">
     <div id="shell" class="max-w-md mx-auto space-y-3 transition-all"></div>
     <div id="modalHost" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"></div>
   </div>
@@ -66,8 +106,18 @@
       search: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>`,
       user: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
       lock: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>`,
+      eye: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`,
+      eyeOff: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6A2 2 0 0013.4 13.4M9.9 5.1A9.8 9.8 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.3M6.6 6.6C3.9 8.5 2 12 2 12s3.6 7 10 7a9.7 9.7 0 004.3-1"/></svg>`,
       refresh: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 7M18.4 15A8 8 0 015 17"/></svg>`
     };
+
+    const PALETTES = [
+      { id: "rose", label: "Rose Plum", swatch: "linear-gradient(135deg, #db2777, #9333ea)" },
+      { id: "emerald", label: "Emerald Mint", swatch: "linear-gradient(135deg, #059669, #0d9488)" },
+      { id: "indigo", label: "Royal Indigo", swatch: "linear-gradient(135deg, #4f46e5, #ec4899)" },
+      { id: "amber", label: "Sunset Amber", swatch: "linear-gradient(135deg, #ea580c, #db2777)" },
+      { id: "ocean", label: "Ocean Teal", swatch: "linear-gradient(135deg, #0891b2, #2563eb)" }
+    ];
 
     const CATEGORIES = ["All", "Cosmetics", "Gift Sets", "Skincare", "Fragrances", "General"];
 
@@ -131,8 +181,10 @@
       apiBase: DEFAULT_API,
       token: localStorage.getItem("sanchay_token") || "",
       darkMode: localStorage.getItem("sanchay_dark") === "1",
+      palette: localStorage.getItem("sanchay_palette") || "rose",
       lang: localStorage.getItem("sanchay_lang") || "en",
       authMode: "login",
+      showPassword: false,
       user: null,
       shop: null,
       editingShop: false,
@@ -185,9 +237,40 @@
           state.user = null;
           state.shop = null;
         }
-        throw new Error(data.detail || `Request failed (${res.status})`);
+        let msg = `Request failed (${res.status})`;
+        if (typeof data.detail === "string") {
+          msg = data.detail;
+        } else if (Array.isArray(data.detail) && data.detail.length > 0) {
+          msg = data.detail.map(e => String(e.msg || "").replace(/^Value error,\s*/i, "")).filter(Boolean).join(" • ") || msg;
+        }
+        throw new Error(msg);
       }
       return data;
+    }
+
+    function validatePhoneOrEmail(raw) {
+      const val = raw.trim();
+      if (val.includes("@")) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) ? { ok: true, value: val.toLowerCase() } : { ok: false, error: "Please enter a valid email address." };
+      }
+      let digits = val.replace(/[\s\-()]+/g, "");
+      if (digits.startsWith("+91") && digits.length === 13) digits = digits.slice(3);
+      return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "Please enter a valid 10-digit phone number or email." };
+    }
+
+    function validateMobileNumber(raw) {
+      const val = raw.trim();
+      if (!val) return { ok: true, value: "" };
+      let digits = val.replace(/[\s\-()]+/g, "");
+      if (digits.startsWith("+91") && digits.length === 13) digits = digits.slice(3);
+      return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "Shop phone must be a valid 10-digit mobile number." };
+    }
+
+    function validatePasswordRule(pw) {
+      if (pw.length < 6 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) {
+        return "Password must be at least 6 characters and contain both a letter and a number.";
+      }
+      return null;
     }
 
     async function restoreSession() {
@@ -197,6 +280,10 @@
         const auth = await api("/api/auth/me");
         state.user = auth.user;
         state.shop = auth.shop;
+        if (state.shop && state.shop.theme_palette) {
+          state.palette = state.shop.theme_palette;
+          localStorage.setItem("sanchay_palette", state.palette);
+        }
         if (state.shop) await refreshAll();
       } catch (err) {
         state.errorMsg = err.message;
@@ -229,24 +316,42 @@
     async function handleAuthSubmit(e) {
       e.preventDefault();
       const f = e.target;
-      const identifier = f.identifier.value.trim();
+      const idCheck = validatePhoneOrEmail(f.identifier.value);
+      if (!idCheck.ok) {
+        showToast(idCheck.error, true);
+        return;
+      }
       const password = f.password.value;
-      const apiBase = f.apiBase ? f.apiBase.value.trim() : state.apiBase;
-      if (apiBase) {
-        state.apiBase = apiBase;
-        localStorage.setItem("sanchay_api_base", apiBase);
+      if (state.authMode === "signup") {
+        const fullName = f.fullName.value.trim();
+        if (fullName.length < 2) {
+          showToast("Full name must be at least 2 characters.", true);
+          return;
+        }
+        const pwErr = validatePasswordRule(password);
+        if (pwErr) {
+          showToast(pwErr, true);
+          return;
+        }
+      } else if (!password) {
+        showToast("Please enter your password.", true);
+        return;
       }
       state.loading = true; state.errorMsg = ""; render();
       try {
         const payload = state.authMode === "signup"
-          ? { full_name: f.fullName.value.trim(), identifier, password }
-          : { identifier, password };
+          ? { full_name: f.fullName.value.trim(), identifier: idCheck.value, password }
+          : { identifier: idCheck.value, password };
         const path = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
         const auth = await api(path, { method: "POST", body: JSON.stringify(payload) });
         state.token = auth.access_token;
         localStorage.setItem("sanchay_token", auth.access_token);
         state.user = auth.user;
         state.shop = auth.shop;
+        if (state.shop && state.shop.theme_palette) {
+          state.palette = state.shop.theme_palette;
+          localStorage.setItem("sanchay_palette", state.palette);
+        }
         showToast(state.authMode === "signup" ? "Account created! Complete shop setup." : `Welcome, ${auth.user.full_name}`);
         if (state.shop) await refreshAll();
       } catch (err) {
@@ -259,19 +364,31 @@
     async function saveShopSetup(e) {
       e.preventDefault();
       const f = e.target;
+      const shopName = f.shopName.value.trim();
+      if (shopName.length < 2) {
+        showToast("Shop name must be at least 2 characters.", true);
+        return;
+      }
+      const phoneCheck = validateMobileNumber(f.phone.value);
+      if (!phoneCheck.ok) {
+        showToast(phoneCheck.error, true);
+        return;
+      }
+      const existing = state.shop || {};
       const payload = {
-        shop_name: f.shopName.value.trim(),
+        shop_name: shopName,
         owner_name: f.ownerName.value.trim() || state.user.full_name,
         shop_type: f.shopType.value.trim() || "General, Cosmetic & Gift Shoppee",
-        phone: f.phone.value.trim(),
+        phone: phoneCheck.value,
         address: f.address.value.trim(),
         city: f.city.value.trim(),
         upi_id: f.upiId.value.trim(),
         gst_number: f.gstNumber.value.trim().toUpperCase(),
-        invoice_prefix: (f.invoicePrefix.value.trim() || "SNC").toUpperCase(),
-        currency_symbol: f.currencySymbol.value.trim() || "₹",
-        gift_wrap_fee: parseFloat(f.giftWrapFee.value) || 0,
-        default_tax_percent: parseFloat(f.taxPercent.value) || 0
+        invoice_prefix: existing.invoice_prefix || "SNC",
+        currency_symbol: existing.currency_symbol || "₹",
+        gift_wrap_fee: existing.gift_wrap_fee ?? 20,
+        default_tax_percent: existing.default_tax_percent ?? 0,
+        theme_palette: state.palette
       };
       state.loading = true; render();
       try {
@@ -454,6 +571,29 @@
       return "";
     }
 
+    function selectPalette(id) {
+      state.palette = id;
+      localStorage.setItem("sanchay_palette", id);
+      document.getElementById("appRoot").setAttribute("data-palette", id);
+      document.querySelectorAll(".palette-btn").forEach(btn => {
+        const active = btn.dataset.paletteId === id;
+        btn.style.borderColor = active ? "var(--v-primary)" : "var(--v-border)";
+        btn.style.background = active ? "var(--v-subcard)" : "var(--v-card)";
+      });
+    }
+
+    function toggleThemeFromSettings(isDark) {
+      state.darkMode = isDark;
+      localStorage.setItem("sanchay_dark", isDark ? "1" : "0");
+      document.getElementById("appRoot").setAttribute("data-mode", isDark ? "dark" : "light");
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        const active = (btn.dataset.mode === "dark") === isDark;
+        btn.style.background = active ? "var(--v-primary)" : "var(--v-subcard)";
+        btn.style.color = active ? "var(--v-primary-fg)" : "var(--v-text)";
+        btn.style.borderColor = active ? "transparent" : "var(--v-border)";
+      });
+    }
+
     function renderAuthScreen() {
       return `
         <div class="rounded-2xl p-5 text-white shadow-md flex items-center gap-3.5" style="background: var(--v-hero);">
@@ -466,21 +606,32 @@
         ${renderBanner()}
         <form onsubmit="handleAuthSubmit(event)" class="rounded-2xl p-5 border space-y-3 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="state.authMode='login'; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'login' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
-            <button type="button" onclick="state.authMode='signup'; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'signup' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
+            <button type="button" onclick="state.authMode='login'; state.errorMsg=''; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'login' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
+            <button type="button" onclick="state.authMode='signup'; state.errorMsg=''; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'signup' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
           </div>
           ${state.authMode === "signup" ? `
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Full Name *</label>
+              <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                <span style="color: var(--v-muted);">${SVG.user}</span>
+                <input name="fullName" minlength="2" placeholder="Enter your full name" required class="w-full text-sm bg-transparent outline-none" />
+              </div>
+            </div>` : ""}
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">10-Digit Phone Number or Email *</label>
             <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
               <span style="color: var(--v-muted);">${SVG.user}</span>
-              <input name="fullName" placeholder="Your Full Name" required class="w-full text-sm bg-transparent outline-none" />
-            </div>` : ""}
-          <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-            <span style="color: var(--v-muted);">${SVG.user}</span>
-            <input name="identifier" placeholder="Phone Number or Email" required class="w-full text-sm bg-transparent outline-none" />
+              <input name="identifier" placeholder="e.g. 9876543210 or name@email.com" required class="w-full text-sm bg-transparent outline-none" />
+            </div>
           </div>
-          <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-            <span style="color: var(--v-muted);">${SVG.lock}</span>
-            <input name="password" type="password" placeholder="Password (min 6 chars)" required class="w-full text-sm bg-transparent outline-none" />
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">Password *</label>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <span style="color: var(--v-muted);">${SVG.lock}</span>
+              <input name="password" type="${state.showPassword ? "text" : "password"}" minlength="6" placeholder="${state.authMode === "signup" ? "Min 6 chars (letters + numbers)" : "Enter your password"}" required class="w-full text-sm bg-transparent outline-none" />
+              <button type="button" onclick="state.showPassword = !state.showPassword; render();" title="Show/Hide Password" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
+            </div>
+            ${state.authMode === "signup" ? `<p class="text-[11px]" style="color: var(--v-muted);">Use at least 6 characters with at least 1 letter and 1 number.</p>` : ""}
           </div>
           <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">
             ${state.loading ? "Please wait..." : (state.authMode === "signup" ? "Sign Up & Setup Shop" : "Login to Shop")}
@@ -490,36 +641,80 @@
 
     function renderShopSetupScreen() {
       const s = state.shop || {};
+      const userId = state.user ? state.user.identifier : "";
+      const defaultPhone = s.phone || (userId && !userId.includes("@") ? userId : "");
       return `
         <div class="flex items-center justify-between">
           <div>
             <h1 class="text-lg font-bold">${state.shop ? "Shop Settings" : "Setup Your Shop"}</h1>
-            <p class="text-xs" style="color: var(--v-muted);">Saved permanently in MongoDB under your account</p>
+            <p class="text-xs" style="color: var(--v-muted);">Enter your shop details and choose your app theme</p>
           </div>
           ${state.shop ? `<button onclick="state.editingShop=false; render();" class="text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Cancel</button>` : ""}
         </div>
         ${renderBanner()}
-        <form onsubmit="saveShopSetup(event)" class="rounded-2xl p-4 border space-y-2.5 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
-          <input name="shopName" value="${escapeHtml(s.shop_name || "")}" placeholder="Shop Name * (e.g. Sanchay Beauty & Gifts)" required class="w-full text-sm px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-          <div class="grid grid-cols-2 gap-2">
-            <input name="ownerName" value="${escapeHtml(s.owner_name || (state.user ? state.user.full_name : ""))}" placeholder="Owner Name" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-            <input name="phone" value="${escapeHtml(s.phone || (state.user ? state.user.identifier : ""))}" placeholder="Shop Phone" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+        <form onsubmit="saveShopSetup(event)" class="rounded-2xl p-4 border space-y-3 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Name *</label>
+            <input name="shopName" value="${escapeHtml(s.shop_name || "")}" placeholder="e.g. Sanchay Beauty & Gifts" minlength="2" required class="w-full text-sm px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
           </div>
-          <input name="shopType" value="${escapeHtml(s.shop_type || "General, Cosmetic & Gift Shoppee")}" placeholder="Shop Category" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-          <input name="address" value="${escapeHtml(s.address || "")}" placeholder="Shop Address" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-          <div class="grid grid-cols-2 gap-2">
-            <input name="city" value="${escapeHtml(s.city || "")}" placeholder="City" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-            <input name="upiId" value="${escapeHtml(s.upi_id || "")}" placeholder="UPI ID" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Owner Name</label>
+              <input name="ownerName" value="${escapeHtml(s.owner_name || (state.user ? state.user.full_name : ""))}" placeholder="Owner full name" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Phone Number</label>
+              <input name="phone" type="tel" value="${escapeHtml(defaultPhone)}" placeholder="10-digit mobile number" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input name="gstNumber" value="${escapeHtml(s.gst_number || "")}" placeholder="GSTIN (optional)" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-            <input name="invoicePrefix" value="${escapeHtml(s.invoice_prefix || "SNC")}" placeholder="Bill Prefix (SNC)" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Category</label>
+            <input name="shopType" value="${escapeHtml(s.shop_type || "General, Cosmetic & Gift Shoppee")}" placeholder="e.g. Cosmetic & Gift Shoppee" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <input name="currencySymbol" value="${escapeHtml(s.currency_symbol || "₹")}" placeholder="Currency" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-            <input name="giftWrapFee" type="number" step="0.01" value="${s.gift_wrap_fee ?? 20}" placeholder="Gift Wrap" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-            <input name="taxPercent" type="number" step="0.01" value="${s.default_tax_percent ?? 0}" placeholder="Tax %" class="text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Address</label>
+            <input name="address" value="${escapeHtml(s.address || "")}" placeholder="Street, market, or shop number" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
           </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">City</label>
+              <input name="city" value="${escapeHtml(s.city || "")}" placeholder="e.g. Pune" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">UPI ID (Optional)</label>
+              <input name="upiId" value="${escapeHtml(s.upi_id || "")}" placeholder="e.g. myshop@upi" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" style="color: var(--v-muted);">GSTIN (Optional)</label>
+            <input name="gstNumber" value="${escapeHtml(s.gst_number || "")}" placeholder="15-character GST number (if registered)" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          </div>
+
+          <div class="pt-2 border-t space-y-2.5" style="border-color: var(--v-border);">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold" style="color: var(--v-muted);">App Color Theme</label>
+              <div class="flex gap-1.5">
+                <button type="button" data-mode="light" onclick="toggleThemeFromSettings(false)" class="mode-btn text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer" style="${!state.darkMode ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Light</button>
+                <button type="button" data-mode="dark" onclick="toggleThemeFromSettings(true)" class="mode-btn text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer" style="${state.darkMode ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Dark</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              ${PALETTES.map(p => {
+                const active = state.palette === p.id;
+                return `
+                  <button type="button" data-palette-id="${p.id}" onclick="selectPalette('${p.id}')" class="palette-btn flex items-center gap-2 px-2.5 py-2 rounded-xl border-2 text-left cursor-pointer" style="border-color: ${active ? "var(--v-primary)" : "var(--v-border)"}; background: ${active ? "var(--v-subcard)" : "var(--v-card)"};">
+                    <span class="w-5 h-5 rounded-full shrink-0" style="background: ${p.swatch};"></span>
+                    <span class="text-xs font-semibold truncate">${p.label}</span>
+                  </button>`;
+              }).join("")}
+            </div>
+          </div>
+
           <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">
             ${state.loading ? "Saving..." : "Save Shop & Continue"}
           </button>
@@ -704,7 +899,9 @@
     }
 
     function render() {
-      document.getElementById("appRoot").setAttribute("data-mode", state.darkMode ? "dark" : "light");
+      const rootEl = document.getElementById("appRoot");
+      rootEl.setAttribute("data-mode", state.darkMode ? "dark" : "light");
+      rootEl.setAttribute("data-palette", state.palette || "rose");
       const shell = document.getElementById("shell");
       const activeEl = document.activeElement, focusId = activeEl && activeEl.id ? activeEl.id : null;
       const selStart = focusId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;

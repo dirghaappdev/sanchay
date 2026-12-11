@@ -2,6 +2,8 @@ package com.vendor.billing.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,14 +15,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,32 +39,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.data.model.ShopUpsertRequest
+import com.vendor.billing.ui.theme.AppPalette
 import com.vendor.billing.ui.theme.LocalVendorColors
 
+private fun normalizeShopPhone(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return ""
+    var digits = trimmed.replace(Regex("[\\s\\-()]+"), "")
+    if (digits.startsWith("+91") && digits.length == 13) digits = digits.drop(3)
+    return if (Regex("^\\d{10}$").matches(digits)) digits else null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShopSetupScreen(
     existingShop: ShopProfile?,
     ownerDefaultName: String,
+    ownerIdentifier: String,
     isLoading: Boolean,
+    isDarkTheme: Boolean,
+    currentPalette: AppPalette,
     canCancel: Boolean,
+    onToggleTheme: () -> Unit,
+    onSelectPalette: (AppPalette) -> Unit,
     onCancel: () -> Unit,
     onSaveShop: (ShopUpsertRequest) -> Unit
 ) {
     val vc = LocalVendorColors.current
+    val initialPhone = existingShop?.phone?.takeIf { it.isNotBlank() }
+        ?: ownerIdentifier.takeIf { it.isNotBlank() && !it.contains("@") }
+        ?: ""
+
     var shopName by remember(existingShop) { mutableStateOf(existingShop?.shopName ?: "") }
     var ownerName by remember(existingShop) { mutableStateOf(existingShop?.ownerName ?: ownerDefaultName) }
     var shopType by remember(existingShop) { mutableStateOf(existingShop?.shopType ?: "General, Cosmetic & Gift Shoppee") }
-    var phone by remember(existingShop) { mutableStateOf(existingShop?.phone ?: "") }
-    var email by remember(existingShop) { mutableStateOf(existingShop?.email ?: "") }
+    var phone by remember(existingShop) { mutableStateOf(initialPhone) }
     var address by remember(existingShop) { mutableStateOf(existingShop?.address ?: "") }
     var city by remember(existingShop) { mutableStateOf(existingShop?.city ?: "") }
-    var pincode by remember(existingShop) { mutableStateOf(existingShop?.pincode ?: "") }
-    var gstNumber by remember(existingShop) { mutableStateOf(existingShop?.gstNumber ?: "") }
     var upiId by remember(existingShop) { mutableStateOf(existingShop?.upiId ?: "") }
-    var currencySymbol by remember(existingShop) { mutableStateOf(existingShop?.currencySymbol ?: "₹") }
-    var giftWrapFee by remember(existingShop) { mutableStateOf((existingShop?.giftWrapFee ?: 20.0).toString()) }
-    var taxPercent by remember(existingShop) { mutableStateOf((existingShop?.defaultTaxPercent ?: 0.0).toString()) }
-    var invoicePrefix by remember(existingShop) { mutableStateOf(existingShop?.invoicePrefix ?: "SNC") }
+    var gstNumber by remember(existingShop) { mutableStateOf(existingShop?.gstNumber ?: "") }
+    var localError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -71,11 +88,11 @@ fun ShopSetupScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = if (existingShop == null) "Setup Your Shop Profile" else "Shop Settings",
+            text = if (existingShop == null) "Setup Your Shop" else "Shop Settings",
             style = MaterialTheme.typography.headlineSmall
         )
         Text(
-            text = "All bills, inventory, and analytics will be saved under your shop.",
+            text = "Enter your shop details and choose your app theme",
             style = MaterialTheme.typography.bodySmall,
             color = vc.mutedText
         )
@@ -91,7 +108,7 @@ fun ShopSetupScreen(
             ) {
                 OutlinedTextField(
                     value = shopName,
-                    onValueChange = { shopName = it },
+                    onValueChange = { shopName = it; localError = null },
                     label = { Text("Shop Name *") },
                     leadingIcon = { Icon(Icons.Rounded.Storefront, contentDescription = null) },
                     singleLine = true,
@@ -106,29 +123,20 @@ fun ShopSetupScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it; localError = null },
+                    label = { Text("Shop Phone Number (10 digits)") },
+                    leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
                     value = shopType,
                     onValueChange = { shopType = it },
                     label = { Text("Shop Category") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Shop Phone") },
-                        leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
@@ -136,27 +144,18 @@ fun ShopSetupScreen(
                     leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = city,
-                        onValueChange = { city = it },
-                        label = { Text("City") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = pincode,
-                        onValueChange = { pincode = it },
-                        label = { Text("Pincode") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                OutlinedTextField(
+                    value = city,
+                    onValueChange = { city = it },
+                    label = { Text("City") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = upiId,
                         onValueChange = { upiId = it },
-                        label = { Text("UPI ID") },
+                        label = { Text("UPI ID (Optional)") },
                         leadingIcon = { Icon(Icons.Rounded.Payments, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -164,42 +163,47 @@ fun ShopSetupScreen(
                     OutlinedTextField(
                         value = gstNumber,
                         onValueChange = { gstNumber = it },
-                        label = { Text("GSTIN (optional)") },
+                        label = { Text("GSTIN (Optional)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = giftWrapFee,
-                        onValueChange = { giftWrapFee = it },
-                        label = { Text("Gift Wrap Fee") },
-                        leadingIcon = { Icon(Icons.Rounded.CardGiftcard, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = taxPercent,
-                        onValueChange = { taxPercent = it },
-                        label = { Text("Default Tax %") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("App Color Theme", style = MaterialTheme.typography.titleMedium)
+                    }
+                    FilterChip(
+                        selected = isDarkTheme,
+                        onClick = onToggleTheme,
+                        label = { Text(if (isDarkTheme) "Dark Mode" else "Light Mode") }
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = currencySymbol,
-                        onValueChange = { currencySymbol = it },
-                        label = { Text("Currency") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = invoicePrefix,
-                        onValueChange = { invoicePrefix = it },
-                        label = { Text("Bill Prefix") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppPalette.entries.forEach { pal ->
+                        FilterChip(
+                            selected = currentPalette == pal,
+                            onClick = { onSelectPalette(pal) },
+                            label = { Text(pal.label) }
+                        )
+                    }
+                }
+
+                if (!localError.isNullOrBlank()) {
+                    Text(
+                        text = localError!!,
+                        color = vc.danger,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -222,26 +226,35 @@ fun ShopSetupScreen(
             }
             Button(
                 onClick = {
+                    val cleanName = shopName.trim()
+                    if (cleanName.length < 2) {
+                        localError = "Shop name must be at least 2 characters."
+                        return@Button
+                    }
+                    val normalizedPhone = normalizeShopPhone(phone)
+                    if (normalizedPhone == null) {
+                        localError = "Shop phone must be a valid 10-digit mobile number."
+                        return@Button
+                    }
                     onSaveShop(
                         ShopUpsertRequest(
-                            shopName = shopName.trim(),
+                            shopName = cleanName,
                             ownerName = ownerName.trim(),
                             shopType = shopType.trim(),
-                            phone = phone.trim(),
-                            email = email.trim(),
+                            phone = normalizedPhone,
                             address = address.trim(),
                             city = city.trim(),
-                            pincode = pincode.trim(),
                             gstNumber = gstNumber.trim(),
                             upiId = upiId.trim(),
-                            currencySymbol = currencySymbol.trim().ifBlank { "₹" },
-                            defaultTaxPercent = taxPercent.toDoubleOrNull() ?: 0.0,
-                            giftWrapFee = giftWrapFee.toDoubleOrNull() ?: 20.0,
-                            invoicePrefix = invoicePrefix.trim().ifBlank { "SNC" }
+                            currencySymbol = existingShop?.currencySymbol ?: "₹",
+                            defaultTaxPercent = existingShop?.defaultTaxPercent ?: 0.0,
+                            giftWrapFee = existingShop?.giftWrapFee ?: 20.0,
+                            invoicePrefix = existingShop?.invoicePrefix ?: "SNC",
+                            themePalette = currentPalette.id
                         )
                     )
                 },
-                enabled = !isLoading && shopName.trim().length >= 2,
+                enabled = !isLoading,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .weight(1.4f)

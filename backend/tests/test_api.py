@@ -129,6 +129,41 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(web.status_code, 200)
         self.assertIn("Sanchay", web.text)
 
+    def test_phone_password_and_theme_validation(self) -> None:
+        bad_phone = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Priya", "identifier": "12345", "password": "Password1"},
+        )
+        self.assertEqual(bad_phone.status_code, 422)
+
+        bad_pw = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Priya", "identifier": "9876543210", "password": "onlyletters"},
+        )
+        self.assertEqual(bad_pw.status_code, 422)
+
+        ok = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Priya", "identifier": "9876543210", "password": "Pass123"},
+        )
+        self.assertEqual(ok.status_code, 201)
+        headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+
+        bad_shop_phone = self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Glow Shop", "phone": "123"},
+        )
+        self.assertEqual(bad_shop_phone.status_code, 422)
+
+        good_shop = self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Glow Shop", "phone": "9876543210", "theme_palette": "emerald"},
+        )
+        self.assertEqual(good_shop.status_code, 200)
+        self.assertEqual(good_shop.json()["theme_palette"], "emerald")
+
     def test_auth_shop_setup_and_multi_tenant_flow(self) -> None:
         # 1. Signup vendor 1
         signup = self.client.post(

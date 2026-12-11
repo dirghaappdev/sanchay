@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: VendorViewModel = viewModel()
             val state by viewModel.uiState.collectAsState()
-            VendorBillingTheme(darkTheme = state.isDarkTheme) {
+            VendorBillingTheme(darkTheme = state.isDarkTheme, palette = state.palette) {
                 SanchayAppRoot(viewModel = viewModel)
             }
         }
@@ -105,8 +105,13 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         ShopSetupScreen(
             existingShop = state.shopProfile,
             ownerDefaultName = state.currentUser?.fullName ?: "",
+            ownerIdentifier = state.currentUser?.identifier ?: "",
             isLoading = state.isLoading,
+            isDarkTheme = state.isDarkTheme,
+            currentPalette = state.palette,
             canCancel = state.shopProfile != null,
+            onToggleTheme = viewModel::toggleTheme,
+            onSelectPalette = viewModel::setPalette,
             onCancel = { viewModel.openShopSettings(false) },
             onSaveShop = viewModel::saveShopProfile
         )

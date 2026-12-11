@@ -52,6 +52,7 @@ async def upsert_my_shop(
         "default_tax_percent": round(payload.default_tax_percent, 2),
         "gift_wrap_fee": round(payload.gift_wrap_fee, 2),
         "invoice_prefix": payload.invoice_prefix.strip().upper() or "SNC",
+        "theme_palette": payload.theme_palette.strip().lower() or "rose",
         "updated_at": now,
     }
 

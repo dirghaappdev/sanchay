@@ -16,6 +16,7 @@ import com.vendor.billing.data.model.UserProfile
 import com.vendor.billing.data.remote.TokenStore
 import com.vendor.billing.data.repository.VendorRepository
 import com.vendor.billing.ui.i18n.AppLanguage
+import com.vendor.billing.ui.theme.AppPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ data class VendorUiState(
     val cartQuantities: Map<String, Int> = emptyMap(),
     val searchQuery: String = "",
     val isDarkTheme: Boolean = false,
+    val palette: AppPalette = AppPalette.ROSE,
     val language: AppLanguage = AppLanguage.ENGLISH
 )
 
@@ -64,7 +66,8 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                         it.copy(
                             isCheckingSession = false,
                             currentUser = auth.user,
-                            shopProfile = auth.shop
+                            shopProfile = auth.shop,
+                            palette = AppPalette.fromId(auth.shop?.themePalette)
                         )
                     }
                     if (auth.shop != null) refreshAll()
@@ -108,6 +111,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                             isLoading = false,
                             currentUser = auth.user,
                             shopProfile = auth.shop,
+                            palette = AppPalette.fromId(auth.shop?.themePalette),
                             statusMessage = "Welcome back, ${auth.user.fullName}"
                         )
                     }
@@ -128,6 +132,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                         it.copy(
                             isLoading = false,
                             shopProfile = shop,
+                            palette = AppPalette.fromId(shop.themePalette),
                             editingShopProfile = false,
                             statusMessage = "Shop '${shop.shopName}' saved!"
                         )
@@ -298,6 +303,10 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleTheme() {
         _uiState.update { it.copy(isDarkTheme = !it.isDarkTheme) }
+    }
+
+    fun setPalette(palette: AppPalette) {
+        _uiState.update { it.copy(palette = palette) }
     }
 
     fun setLanguage(language: AppLanguage) {

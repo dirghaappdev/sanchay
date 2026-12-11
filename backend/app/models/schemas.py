@@ -1,8 +1,9 @@
+import re
 from datetime import datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class MovementType(str, Enum):
@@ -25,15 +26,50 @@ class OrderStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+PHONE_RE = re.compile(r"^\d{10}$")
+
+
+def _normalize_phone_or_email(value: str) -> str:
+    raw = value.strip()
+    if "@" in raw:
+        if not EMAIL_RE.match(raw):
+            raise ValueError("Enter a valid email address or 10-digit phone number.")
+        return raw.lower()
+    digits = re.sub(r"[\s\-()]+", "", raw)
+    if digits.startswith("+91") and len(digits) == 13:
+        digits = digits[3:]
+    if not PHONE_RE.match(digits):
+        raise ValueError("Enter a valid 10-digit phone number or email address.")
+    return digits
+
+
 class SignupRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
-    identifier: str = Field(..., min_length=3, max_length=120, description="Phone number or email")
+    identifier: str = Field(..., min_length=3, max_length=120, description="10-digit phone number or email")
     password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("identifier")
+    @classmethod
+    def validate_identifier(cls, v: str) -> str:
+        return _normalize_phone_or_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if len(v) < 6 or not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
+            raise ValueError("Password must be at least 6 characters and include both a letter and a number.")
+        return v
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=3, max_length=120)
     password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("identifier")
+    @classmethod
+    def validate_login_identifier(cls, v: str) -> str:
+        return _normalize_phone_or_email(v)
 
 
 class UserOut(BaseModel):
@@ -58,6 +94,20 @@ class ShopUpsertRequest(BaseModel):
     default_tax_percent: float = Field(default=0.0, ge=0, le=100)
     gift_wrap_fee: float = Field(default=20.0, ge=0)
     invoice_prefix: str = Field(default="SNC", min_length=1, max_length=12)
+    theme_palette: str = Field(default="rose", max_length=32)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_shop_phone(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        digits = re.sub(r"[\s\-()]+", "", cleaned)
+        if digits.startswith("+91") and len(digits) == 13:
+            digits = digits[3:]
+        if not PHONE_RE.match(digits):
+            raise ValueError("Shop phone must be a valid 10-digit mobile number.")
+        return digits
 
 
 class ShopOut(BaseModel):
@@ -77,6 +127,7 @@ class ShopOut(BaseModel):
     default_tax_percent: float
     gift_wrap_fee: float
     invoice_prefix: str
+    theme_palette: str = "rose"
     created_at: datetime
     updated_at: datetime
 

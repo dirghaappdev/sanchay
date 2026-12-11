@@ -60,6 +60,26 @@ fun AuthScreen(
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    fun validateAuthInput(): String? {
+        val rawId = identifier.trim()
+        val idValid = if (rawId.contains("@")) {
+            Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(rawId)
+        } else {
+            var d = rawId.replace(Regex("[\\s\\-()]+"), "")
+            if (d.startsWith("+91") && d.length == 13) d = d.drop(3)
+            Regex("^\\d{10}$").matches(d)
+        }
+        if (!idValid) return "Enter a valid 10-digit phone number or email."
+        if (isSignupMode) {
+            if (fullName.trim().length < 2) return "Full name must be at least 2 characters."
+            if (password.length < 6 || !password.any { it.isLetter() } || !password.any { it.isDigit() }) {
+                return "Password must be at least 6 characters with a letter and a number."
+            }
+        }
+        return null
+    }
 
     Column(
         modifier = Modifier
@@ -180,9 +200,10 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (!errorMessage.isNullOrBlank()) {
+                val shownError = localError ?: errorMessage
+                if (!shownError.isNullOrBlank()) {
                     Text(
-                        text = errorMessage,
+                        text = shownError,
                         color = vc.danger,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
@@ -191,6 +212,12 @@ fun AuthScreen(
 
                 Button(
                     onClick = {
+                        val err = validateAuthInput()
+                        if (err != null) {
+                            localError = err
+                            return@Button
+                        }
+                        localError = null
                         if (isSignupMode) {
                             onSignup(fullName.trim(), identifier.trim(), password)
                         } else {
