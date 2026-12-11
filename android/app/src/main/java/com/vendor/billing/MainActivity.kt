@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vendor.billing.ui.i18n.AppLanguage
 import com.vendor.billing.ui.i18n.stringsFor
+import com.vendor.billing.ui.model.ShopCategoryCatalog
 import com.vendor.billing.ui.screens.AnalyticsScreen
 import com.vendor.billing.ui.screens.AuthScreen
 import com.vendor.billing.ui.screens.BillingScreen
@@ -119,6 +120,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     }
 
     val shop = state.shopProfile!!
+    val categoryConfig = ShopCategoryCatalog.forShopType(shop.shopType)
     val tabs = listOf(
         Pair(strings.tabHome, Icons.Rounded.Home),
         Pair(strings.tabStock, Icons.Rounded.Inventory2),
@@ -203,6 +205,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 1 -> InventoryScreen(
                     products = state.products,
                     searchQuery = state.searchQuery,
+                    categoryConfig = categoryConfig,
                     strings = strings,
                     onSearchChange = viewModel::updateSearchQuery,
                     onAddProduct = viewModel::addProduct,
@@ -214,6 +217,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     orders = state.orders,
                     cartQuantities = state.cartQuantities,
                     giftWrapFeeDefault = shop.giftWrapFee,
+                    categoryConfig = categoryConfig,
                     strings = strings,
                     onQuantityChange = viewModel::setCartQuantity,
                     onSubmitBill = viewModel::submitBill,

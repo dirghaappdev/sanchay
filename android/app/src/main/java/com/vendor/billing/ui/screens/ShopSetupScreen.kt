@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.data.model.ShopUpsertRequest
+import com.vendor.billing.ui.model.ShopCategoryCatalog
 import com.vendor.billing.ui.theme.AppPalette
 import com.vendor.billing.ui.theme.LocalVendorColors
 
@@ -130,13 +131,19 @@ fun ShopSetupScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = shopType,
-                    onValueChange = { shopType = it },
-                    label = { Text("Shop Category") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Text("Shop Category *", style = MaterialTheme.typography.bodySmall, color = vc.mutedText)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ShopCategoryCatalog.profiles.forEach { preset ->
+                        FilterChip(
+                            selected = shopType.equals(preset.label, ignoreCase = true),
+                            onClick = { shopType = preset.label },
+                            label = { Text(preset.label) }
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },

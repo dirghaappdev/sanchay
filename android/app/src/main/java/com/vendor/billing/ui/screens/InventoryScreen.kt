@@ -37,12 +37,14 @@ import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
 import com.vendor.billing.ui.i18n.AppStrings
+import com.vendor.billing.ui.model.ShopCategoryConfig
 import com.vendor.billing.ui.theme.LocalVendorColors
 
 @Composable
 fun InventoryScreen(
     products: List<Product>,
     searchQuery: String,
+    categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onSearchChange: (String) -> Unit,
     onAddProduct: (ProductCreateRequest) -> Unit,
@@ -56,7 +58,7 @@ fun InventoryScreen(
     var priceEditTarget by remember { mutableStateOf<Product?>(null) }
     var stockEditTarget by remember { mutableStateOf<Product?>(null) }
 
-    val categories = listOf("All", "Cosmetics", "Gift Sets", "Skincare", "Fragrances", "General")
+    val categories = categoryConfig.productCategories
     val displayed = remember(products, lowStockOnly, selectedCategory) {
         products.filter { p ->
             (!lowStockOnly || p.isLowStock) &&
@@ -137,7 +139,9 @@ fun InventoryScreen(
                                     product.brand.takeIf { it.isNotBlank() },
                                     product.variant.takeIf { it.isNotBlank() },
                                     product.category,
-                                    product.expiryDate?.takeIf { it.isNotBlank() }?.let { "Exp: $it" }
+                                    if (categoryConfig.showExpiry) {
+                                        product.expiryDate?.takeIf { it.isNotBlank() }?.let { "${categoryConfig.expiryTag}: $it" }
+                                    } else null
                                 )
                                 Text(
                                     text = metaParts.joinToString(" • "),
@@ -202,6 +206,7 @@ fun InventoryScreen(
 
     if (showAddDialog) {
         AddProductDialog(
+            categoryConfig = categoryConfig,
             strings = strings,
             onDismiss = { showAddDialog = false },
             onSave = { req ->
@@ -305,16 +310,18 @@ private fun AdjustStockDialog(
 
 @Composable
 private fun AddProductDialog(
+    categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onDismiss: () -> Unit,
     onSave: (ProductCreateRequest) -> Unit
 ) {
+    val defaultCats = categoryConfig.productCategories.filter { it != "All" }
     var sku by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var brand by remember { mutableStateOf("") }
     var variant by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Cosmetics") }
-    var unit by remember { mutableStateOf("pcs") }
+    var category by remember { mutableStateOf(defaultCats.firstOrNull() ?: "General") }
+    var unit by remember { mutableStateOf(categoryConfig.defaultUnit) }
     var expiryDate by remember { mutableStateOf("") }
     var costPrice by remember { mutableStateOf("") }
     var sellingPrice by remember { mutableStateOf("") }
@@ -327,12 +334,14 @@ private fun AddProductDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Brand") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = variant, onValueChange = { variant = it }, label = { Text("Shade / Size") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text(categoryConfig.brandLabel) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = variant, onValueChange = { variant = it }, label = { Text(categoryConfig.variantLabel) }, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text("SKU") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = expiryDate, onValueChange = { expiryDate = it }, label = { Text("Expiry (YYYY-MM)") }, modifier = Modifier.weight(1f))
+                    if (categoryConfig.showExpiry) {
+                        OutlinedTextField(value = expiryDate, onValueChange = { expiryDate = it }, label = { Text(categoryConfig.expiryLabel) }, modifier = Modifier.weight(1f))
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, modifier = Modifier.weight(1f))
@@ -354,9 +363,9 @@ private fun AddProductDialog(
                             name = name.trim(),
                             brand = brand.trim(),
                             variant = variant.trim(),
-                            category = category.trim().ifBlank { "Cosmetics" },
-                            unit = unit.trim().ifBlank { "pcs" },
-                            expiryDate = expiryDate.trim().ifBlank { null },
+                            category = category.trim().ifBlank { defaultCats.firstOrNull() ?: "General" },
+                            unit = unit.trim().ifBlank { categoryConfig.defaultUnit },
+                            expiryDate = if (categoryConfig.showExpiry) expiryDate.trim().ifBlank { null } else null,
                             costPrice = costPrice.toDoubleOrNull() ?: 0.0,
                             sellingPrice = sellingPrice.toDoubleOrNull() ?: 0.0,
                             stockQty = stockQty.toIntOrNull() ?: 0

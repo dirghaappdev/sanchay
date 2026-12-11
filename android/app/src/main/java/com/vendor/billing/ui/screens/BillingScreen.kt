@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.ui.i18n.AppStrings
+import com.vendor.billing.ui.model.ShopCategoryConfig
 import com.vendor.billing.ui.theme.LocalVendorColors
 import java.util.Locale
 
@@ -42,6 +43,7 @@ fun BillingScreen(
     orders: List<Order>,
     cartQuantities: Map<String, Int>,
     giftWrapFeeDefault: Double,
+    categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onQuantityChange: (productId: String, qty: Int) -> Unit,
     onSubmitBill: (customerName: String, discount: Double, paymentMode: String, giftWrapCharge: Double) -> Unit,
@@ -57,7 +59,7 @@ fun BillingScreen(
 
     val totalItemsInCart = cartQuantities.values.sum()
     val cartSubtotal = products.sumOf { p -> (cartQuantities[p.id] ?: 0) * p.sellingPrice }
-    val giftWrapFee = if (giftWrapEnabled && totalItemsInCart > 0) giftWrapFeeDefault else 0.0
+    val giftWrapFee = if (categoryConfig.showGiftWrap && giftWrapEnabled && totalItemsInCart > 0) giftWrapFeeDefault else 0.0
     val discount = (discountInput.toDoubleOrNull() ?: 0.0).coerceIn(0.0, cartSubtotal + giftWrapFee)
     val finalTotal = (cartSubtotal + giftWrapFee - discount).coerceAtLeast(0.0)
 
@@ -182,11 +184,13 @@ fun BillingScreen(
                             modifier = Modifier.weight(0.7f)
                         )
                     }
-                    FilterChip(
-                        selected = giftWrapEnabled,
-                        onClick = { giftWrapEnabled = !giftWrapEnabled },
-                        label = { Text(strings.giftWrapLabel) }
-                    )
+                    if (categoryConfig.showGiftWrap) {
+                        FilterChip(
+                            selected = giftWrapEnabled,
+                            onClick = { giftWrapEnabled = !giftWrapEnabled },
+                            label = { Text(strings.giftWrapLabel) }
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
