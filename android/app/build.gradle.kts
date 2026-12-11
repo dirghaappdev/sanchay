@@ -15,9 +15,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Emulator -> host machine FastAPI: http://10.0.2.2:8000/
-        // Hosted Render/Railway URL: https://sanchay-billing-api.onrender.com/
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        // Hosted Render backend URL (switch to http://10.0.2.2:8000/ for local emulator testing)
+        buildConfigField("String", "API_BASE_URL", "\"https://sanchay-billing-api.onrender.com/\"")
     }
 
     buildTypes {

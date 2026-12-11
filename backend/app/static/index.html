@@ -124,8 +124,8 @@
 
     const IS_GH_PAGES = window.location.hostname.endsWith("github.io");
     const DEFAULT_API = IS_GH_PAGES
-      ? "http://localhost:8000"
-      : (window.location.protocol.startsWith("http") ? window.location.origin : "http://localhost:8000");
+      ? "https://sanchay-billing-api.onrender.com"
+      : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
 
     const state = {
       apiBase: localStorage.getItem("sanchay_api_base") || DEFAULT_API,

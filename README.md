@@ -1,5 +1,8 @@
 # Sanchay — Cosmetic, General & Gift Shoppee Billing & Inventory
 
+**Live Web App & API:** https://sanchay-billing-api.onrender.com/  
+**Swagger API Docs:** https://sanchay-billing-api.onrender.com/docs
+
 A full-stack multi-tenant **Billing, Inventory & Analytics** platform tailored for a **General, Cosmetic & Gift Shoppee**, built with:
 - **Android Client:** Kotlin + Jetpack Compose (Material 3) + Retrofit + ViewModel (Login/Signup, Shop Profile Setup, Vibrant Rose–Plum Light/Dark theme, English / हिन्दी / मराठी)
 - **Live Web App (served by FastAPI at `/`):** Dynamic frontend connected directly to FastAPI + MongoDB with persistent JWT auth (`localStorage`) and zero hardcoded/temporary data
