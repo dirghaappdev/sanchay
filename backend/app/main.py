@@ -9,7 +9,9 @@ from app.config import settings
 from app.database import close_database_connection, connect_to_database
 from app.routers import analytics, auth, customers, orders, products, shop
 
-STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_INDEX = STATIC_DIR / "index.html"
+STATIC_LOGO = STATIC_DIR / "sanchay-logo.jpg"
 
 
 @asynccontextmanager
@@ -39,6 +41,16 @@ app.add_middleware(
 @app.get("/", include_in_schema=False)
 async def serve_web_app() -> FileResponse:
     return FileResponse(STATIC_INDEX)
+
+
+@app.get("/sanchay-logo.jpg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+async def serve_logo() -> FileResponse:
+    return FileResponse(
+        STATIC_LOGO,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/health", tags=["Health"])

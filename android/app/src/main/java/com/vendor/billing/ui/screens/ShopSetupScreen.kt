@@ -1,6 +1,9 @@
 package com.vendor.billing.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,9 +13,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.vendor.billing.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.LocationOn
@@ -88,15 +98,37 @@ fun ShopSetupScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = if (existingShop == null) "Setup Your Shop" else "Shop Settings",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = "Enter your shop details and choose your app theme",
-            style = MaterialTheme.typography.bodySmall,
-            color = vc.mutedText
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White)
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.sanchay_logo),
+                    contentDescription = "Sanchay",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Column {
+                Text(
+                    text = if (existingShop == null) "Setup Your Shop" else "Shop Settings",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Text(
+                    text = "Enter your shop details and choose your app theme",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = vc.mutedText
+                )
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),

@@ -3,10 +3,18 @@ package com.vendor.billing
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BarChart
@@ -43,7 +51,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.vendor.billing.ui.i18n.AppLanguage
 import com.vendor.billing.ui.i18n.stringsFor
 import com.vendor.billing.ui.model.ShopCategoryCatalog
@@ -77,7 +92,13 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     val strings = stringsFor(state.language)
     var selectedTab by remember { mutableIntStateOf(0) }
     var showLangMenu by remember { mutableStateOf(false) }
+    var showSplash by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        delay(1200)
+        showSplash = false
+    }
 
     LaunchedEffect(state.errorMessage, state.statusMessage) {
         val message = state.errorMessage ?: state.statusMessage
@@ -87,9 +108,43 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         }
     }
 
-    if (state.isCheckingSession) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+    if (showSplash || state.isCheckingSession) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(116.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White)
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.sanchay_logo),
+                    contentDescription = "Sanchay Logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = "Sanchay",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Smart Billing, Stock & Daily Insights",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
         }
         return
     }
@@ -135,10 +190,30 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(shop.shopName, style = MaterialTheme.typography.titleMedium)
-                        if (shop.city.isNotBlank()) {
-                            Text(shop.city, style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White)
+                                .padding(3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.sanchay_logo),
+                                contentDescription = "Sanchay",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column {
+                            Text(shop.shopName, style = MaterialTheme.typography.titleMedium)
+                            if (shop.city.isNotBlank()) {
+                                Text(shop.city, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 },

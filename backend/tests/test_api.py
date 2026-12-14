@@ -143,6 +143,15 @@ class SanchayApiTests(unittest.TestCase):
         web = self.client.get("/")
         self.assertEqual(web.status_code, 200)
         self.assertIn("Sanchay", web.text)
+        self.assertIn("/sanchay-logo.jpg", web.text)
+        self.assertIn("renderSplashScreen", web.text)
+
+        logo = self.client.get("/sanchay-logo.jpg")
+        self.assertEqual(logo.status_code, 200)
+        self.assertEqual(logo.headers.get("content-type"), "image/jpeg")
+
+        favicon = self.client.get("/favicon.ico")
+        self.assertEqual(favicon.status_code, 200)
 
     def test_phone_password_and_theme_validation(self) -> None:
         bad_phone = self.client.post(

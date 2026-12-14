@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sanchay — Live Billing &amp; Inventory</title>
+  <link rel="icon" type="image/jpeg" href="/sanchay-logo.jpg" />
+  <link rel="apple-touch-icon" href="/sanchay-logo.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     #appRoot {
@@ -83,6 +85,13 @@
     .app-viewport {
       height: 100vh;
       height: 100dvh;
+    }
+    @keyframes splashFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-5px) scale(1.03); }
+    }
+    .splash-logo-anim {
+      animation: splashFloat 1.8s ease-in-out infinite;
     }
   </style>
 </head>
@@ -286,6 +295,7 @@
     const DEFAULT_API = IS_GH_PAGES
       ? "https://sanchay-billing-api.onrender.com"
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
+    const LOGO_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-logo.jpg" : "/sanchay-logo.jpg";
 
     const state = {
       apiBase: DEFAULT_API,
@@ -293,6 +303,7 @@
       darkMode: localStorage.getItem("sanchay_dark") === "1",
       palette: localStorage.getItem("sanchay_palette") || "rose",
       lang: localStorage.getItem("sanchay_lang") || "en",
+      showSplash: true,
       authMode: "login",
       showPassword: false,
       user: null,
@@ -392,10 +403,17 @@
     }
 
     async function restoreSession() {
-      if (!state.token) { render(); return; }
-      state.loading = true; render();
+      const minSplashDelay = new Promise(resolve => setTimeout(resolve, 1100));
+      render();
+      if (!state.token) {
+        await minSplashDelay;
+        state.showSplash = false;
+        render();
+        return;
+      }
+      state.loading = true;
       try {
-        const auth = await api("/api/auth/me");
+        const [auth] = await Promise.all([api("/api/auth/me"), minSplashDelay]);
         state.user = auth.user;
         state.shop = auth.shop;
         if (state.shop && state.shop.theme_palette) {
@@ -404,9 +422,12 @@
         }
         if (state.shop) await refreshAll();
       } catch (err) {
+        await minSplashDelay;
         state.errorMsg = err.message;
       } finally {
-        state.loading = false; render();
+        state.loading = false;
+        state.showSplash = false;
+        render();
       }
     }
 
@@ -994,49 +1015,84 @@
       });
     }
 
-    function renderAuthScreen() {
+    function renderSplashScreen() {
       return `
-        <div class="rounded-2xl p-5 text-white shadow-md flex items-center gap-3.5" style="background: var(--v-hero);">
-          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">${SVG.store}</div>
-          <div>
-            <h1 class="text-lg font-extrabold leading-tight">Sanchay</h1>
-            <p class="text-xs opacity-90">Smart Billing, Stock &amp; Daily Insights</p>
+        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-4">
+          <div class="splash-logo-anim w-28 h-28 rounded-3xl bg-white p-2 shadow-2xl border flex items-center justify-center mb-5" style="border-color: var(--v-border);">
+            <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-2xl" />
           </div>
-        </div>
-        ${renderBanner()}
-        <form onsubmit="handleAuthSubmit(event)" class="rounded-2xl p-5 border space-y-3 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="state.authMode='login'; state.errorMsg=''; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'login' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
-            <button type="button" onclick="state.authMode='signup'; state.errorMsg=''; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.authMode === 'signup' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
+          <h1 class="text-3xl font-extrabold tracking-tight" style="color: var(--v-primary);">Sanchay</h1>
+          <p class="text-xs font-medium mt-1" style="color: var(--v-muted);">Smart Billing, Stock &amp; Daily Insights</p>
+          <div class="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold shadow-sm" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">
+            <span class="w-2.5 h-2.5 rounded-full animate-ping" style="background: var(--v-primary);"></span>
+            <span>Opening your shop...</span>
           </div>
-          ${state.authMode === "signup" ? `
+        </div>`;
+    }
+
+    function renderAuthScreen() {
+      const isSignup = state.authMode === "signup";
+      return `
+        <div class="w-full space-y-3.5 py-2">
+          <div class="rounded-3xl p-5 text-white shadow-lg flex items-center gap-4" style="background: var(--v-hero);">
+            <div class="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-md">
+              <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-xl" />
+            </div>
+            <div>
+              <h1 class="text-xl font-extrabold leading-tight tracking-tight">Sanchay</h1>
+              <p class="text-xs opacity-95 mt-0.5">Smart Billing, Stock &amp; Daily Insights</p>
+              <p class="text-[11px] opacity-85 mt-1">${isSignup ? "Create your free shop account in 30 seconds" : "Welcome back — manage bills, stock &amp; customers"}</p>
+            </div>
+          </div>
+          ${renderBanner()}
+          <form onsubmit="handleAuthSubmit(event)" class="rounded-3xl p-5 border space-y-3.5 shadow-md" style="background: var(--v-card); border-color: var(--v-border);">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="state.authMode='login'; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${!isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
+              <button type="button" onclick="state.authMode='signup'; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
+            </div>
+            ${isSignup ? `
+              <div class="space-y-1">
+                <label class="block text-xs font-semibold" style="color: var(--v-muted);">Full Name *</label>
+                <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                  <span style="color: var(--v-muted);">${SVG.user}</span>
+                  <input name="fullName" minlength="2" placeholder="Enter your full name" required class="w-full text-sm bg-transparent outline-none" />
+                </div>
+              </div>` : ""}
             <div class="space-y-1">
-              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Full Name *</label>
-              <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">10-Digit Phone Number or Email *</label>
+              <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
                 <span style="color: var(--v-muted);">${SVG.user}</span>
-                <input name="fullName" minlength="2" placeholder="Enter your full name" required class="w-full text-sm bg-transparent outline-none" />
+                <input name="identifier" placeholder="e.g. 9876543210 or name@email.com" required class="w-full text-sm bg-transparent outline-none" />
               </div>
-            </div>` : ""}
-          <div class="space-y-1">
-            <label class="block text-xs font-semibold" style="color: var(--v-muted);">10-Digit Phone Number or Email *</label>
-            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-              <span style="color: var(--v-muted);">${SVG.user}</span>
-              <input name="identifier" placeholder="e.g. 9876543210 or name@email.com" required class="w-full text-sm bg-transparent outline-none" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Password *</label>
+              <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                <span style="color: var(--v-muted);">${SVG.lock}</span>
+                <input name="password" type="${state.showPassword ? "text" : "password"}" minlength="6" placeholder="${isSignup ? "Min 6 chars (letters + numbers)" : "Enter your password"}" required class="w-full text-sm bg-transparent outline-none" />
+                <button type="button" onclick="state.showPassword = !state.showPassword; render();" title="Show/Hide Password" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
+              </div>
+              ${isSignup ? `<p class="text-[11px]" style="color: var(--v-muted);">Use at least 6 characters with at least 1 letter and 1 number.</p>` : ""}
+            </div>
+            <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer shadow-sm" style="background: var(--v-primary); color: var(--v-primary-fg);">
+              ${state.loading ? "Please wait..." : (isSignup ? "Sign Up & Setup Shop" : "Login to Shop")}
+            </button>
+          </form>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Fast Billing</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">WhatsApp Bills</div>
+            </div>
+            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Auto Reorder</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Low Stock List</div>
+            </div>
+            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Customers</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Offers &amp; Insights</div>
             </div>
           </div>
-          <div class="space-y-1">
-            <label class="block text-xs font-semibold" style="color: var(--v-muted);">Password *</label>
-            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-              <span style="color: var(--v-muted);">${SVG.lock}</span>
-              <input name="password" type="${state.showPassword ? "text" : "password"}" minlength="6" placeholder="${state.authMode === "signup" ? "Min 6 chars (letters + numbers)" : "Enter your password"}" required class="w-full text-sm bg-transparent outline-none" />
-              <button type="button" onclick="state.showPassword = !state.showPassword; render();" title="Show/Hide Password" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
-            </div>
-            ${state.authMode === "signup" ? `<p class="text-[11px]" style="color: var(--v-muted);">Use at least 6 characters with at least 1 letter and 1 number.</p>` : ""}
-          </div>
-          <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">
-            ${state.loading ? "Please wait..." : (state.authMode === "signup" ? "Sign Up & Setup Shop" : "Login to Shop")}
-          </button>
-        </form>`;
+        </div>`;
     }
 
     function renderShopSetupScreen() {
@@ -1044,10 +1100,15 @@
       const userId = state.user ? state.user.identifier : "";
       const defaultPhone = s.phone || (userId && !userId.includes("@") ? userId : "");
       return `
-        <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-lg font-bold">${state.shop ? "Shop Settings" : "Setup Your Shop"}</h1>
-            <p class="text-xs" style="color: var(--v-muted);">Enter your shop details and choose your app theme</p>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center" style="border-color: var(--v-border);">
+              <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-lg" />
+            </div>
+            <div>
+              <h1 class="text-lg font-bold leading-tight">${state.shop ? "Shop Settings" : "Setup Your Shop"}</h1>
+              <p class="text-xs" style="color: var(--v-muted);">Enter your shop details and choose your app theme</p>
+            </div>
           </div>
           ${state.shop ? `<button onclick="state.editingShop=false; render();" class="text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Cancel</button>` : ""}
         </div>
@@ -1470,9 +1531,16 @@
       const prevMain = shell.querySelector("main");
       const prevScrollTop = prevMain ? prevMain.scrollTop : 0;
 
+      if (state.showSplash) {
+        rootEl.className = "min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
+        shell.className = "w-full max-w-md mx-auto transition-all";
+        lastRenderedTab = null;
+        shell.innerHTML = renderSplashScreen();
+        return;
+      }
       if (!state.token || !state.user) {
-        rootEl.className = "min-h-screen p-3 md:p-5 transition-colors";
-        shell.className = "max-w-md mx-auto space-y-3 transition-all";
+        rootEl.className = "min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
+        shell.className = "w-full max-w-md mx-auto my-auto space-y-3 transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderAuthScreen();
         return;
@@ -1495,7 +1563,9 @@
       shell.innerHTML = `
         <header class="shrink-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 border shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
           <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.store}</div>
+            <div class="w-10 h-10 rounded-xl bg-white p-0.5 border shadow-sm shrink-0 flex items-center justify-center" style="border-color: var(--v-border);">
+              <img src="${LOGO_URL}" alt="Sanchay" class="w-full h-full object-contain rounded-lg" />
+            </div>
             <div>
               <h1 class="text-sm font-bold leading-tight">${escapeHtml(state.shop.shop_name)}</h1>
               <p class="text-xs" style="color: var(--v-muted);">${escapeHtml(state.shop.city || state.shop.shop_type)}</p>
