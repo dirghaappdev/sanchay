@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -38,6 +40,7 @@ import com.vendor.billing.data.model.CustomerSummary
 import com.vendor.billing.data.model.ShopProfile
 import com.vendor.billing.ui.i18n.AppStrings
 import com.vendor.billing.ui.theme.LocalVendorColors
+import com.vendor.billing.ui.util.openSmsApp
 import com.vendor.billing.ui.util.openWhatsAppShare
 import java.util.Locale
 
@@ -51,12 +54,14 @@ fun CustomersScreen(
     onAddCustomer: (name: String, phone: String, notes: String) -> Unit,
     onOpenInsights: (customerId: String) -> Unit,
     onCloseInsights: () -> Unit,
+    onRecordKhata: (customerId: String, amount: Double, entryType: String, paymentMode: String, note: String) -> Unit,
     onCreateOffer: (title: String, message: String, promoCode: String) -> Unit
 ) {
     val vc = LocalVendorColors.current
     val context = LocalContext.current
     val cur = shopProfile.currencySymbol.ifBlank { "₹" }
     var showOffersTab by remember { mutableStateOf(false) }
+    var khataOnly by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -64,11 +69,11 @@ fun CustomersScreen(
     var offerMessage by remember { mutableStateOf("") }
     var offerPromo by remember { mutableStateOf("") }
 
-    val filtered = remember(customers, search) {
+    val filtered = remember(customers, search, khataOnly) {
         val q = search.trim()
-        if (q.isEmpty()) customers
-        else customers.filter {
-            it.name.contains(q, ignoreCase = true) || it.phone.contains(q, ignoreCase = true)
+        customers.filter {
+            (!khataOnly || it.khataBalance > 0) &&
+                (q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.phone.contains(q, ignoreCase = true))
         }
     }
 
@@ -109,6 +114,24 @@ fun CustomersScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
         if (!showOffersTab) {
+            val totalKhata = customers.sumOf { it.khataBalance.coerceAtLeast(0.0) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Total Khata Due: $cur${String.format(Locale.US, "%.0f", totalKhata)}",
+                    fontWeight = FontWeight.Bold,
+                    color = if (totalKhata > 0) vc.danger else vc.success
+                )
+                FilterChip(
+                    selected = khataOnly,
+                    onClick = { khataOnly = !khataOnly },
+                    label = { Text("Khata Due Only") }
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -133,11 +156,19 @@ fun CustomersScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(cust.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = "$cur${String.format(Locale.US, "%.0f", cust.thisMonthSpent)} this mo",
-                                    fontWeight = FontWeight.Bold,
-                                    color = vc.success
-                                )
+                                if (cust.khataBalance > 0) {
+                                    Text(
+                                        text = "Due: $cur${String.format(Locale.US, "%.0f", cust.khataBalance)}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = vc.danger
+                                    )
+                                } else {
+                                    Text(
+                                        text = "$cur${String.format(Locale.US, "%.0f", cust.thisMonthSpent)} this mo",
+                                        fontWeight = FontWeight.Bold,
+                                        color = vc.success
+                                    )
+                                }
                             }
                             Text(
                                 text = "${cust.phone.ifBlank { "No phone" }} • ${cust.totalOrders} orders • Total $cur${String.format(Locale.US, "%.0f", cust.totalSpent)}",
@@ -145,7 +176,7 @@ fun CustomersScreen(
                                 color = vc.mutedText
                             )
                             Text(
-                                text = "Tap for recurring products & monthly buying",
+                                text = "Tap for Khata ledger, regular items & monthly spend",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -220,6 +251,19 @@ fun CustomersScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = vc.mutedText
                             )
+                            if (camp.recipients.isNotEmpty()) {
+                                Button(
+                                    onClick = {
+                                        val promoLine = if (camp.promoCode.isNotBlank()) " | Code: ${camp.promoCode}" else ""
+                                        val smsText = "${camp.title} - ${shopProfile.shopName}: ${camp.message}$promoLine"
+                                        openSmsApp(context, camp.recipients.map { it.phone }, smsText)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Open Bulk SMS (${camp.recipientsCount} Customers)")
+                                }
+                            }
                             camp.recipients.forEach { rec ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -276,13 +320,84 @@ fun CustomersScreen(
     }
 
     selectedInsights?.let { insights ->
+        var khataAmount by remember(insights.customer.id) { mutableStateOf("") }
+        var khataMode by remember(insights.customer.id) { mutableStateOf("PAYMENT") }
+        var khataPayMode by remember(insights.customer.id) { mutableStateOf("CASH") }
+        var khataNote by remember(insights.customer.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = onCloseInsights,
             title = { Text(insights.customer.name) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        "Total: $cur${String.format(Locale.US, "%.0f", insights.customer.totalSpent)} (${insights.customer.totalOrders} orders)",
+                        text = if (insights.khataBalance > 0) {
+                            "Khata Due: $cur${String.format(Locale.US, "%.0f", insights.khataBalance)}"
+                        } else {
+                            "Khata Settled ($cur 0)"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        color = if (insights.khataBalance > 0) vc.danger else vc.success
+                    )
+                    if (insights.khataBalance > 0 && insights.customer.phone.isNotBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val remMsg = "Hi ${insights.customer.name}, gentle reminder from ${shopProfile.shopName}: pending Khata balance is $cur${String.format(Locale.US, "%.2f", insights.khataBalance)}. Thank you!"
+                            OutlinedButton(onClick = { openWhatsAppShare(context, insights.customer.phone, remMsg) }) {
+                                Text("WhatsApp Remind")
+                            }
+                            OutlinedButton(onClick = { openSmsApp(context, listOf(insights.customer.phone), remMsg) }) {
+                                Text("SMS Remind")
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = khataMode == "PAYMENT", onClick = { khataMode = "PAYMENT" }, label = { Text("Got Payment") })
+                        FilterChip(selected = khataMode == "MANUAL_UDHAR", onClick = { khataMode = "MANUAL_UDHAR" }, label = { Text("Add Udhar") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = khataAmount,
+                            onValueChange = { khataAmount = it },
+                            label = { Text("Amount") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = khataNote,
+                            onValueChange = { khataNote = it },
+                            label = { Text("Note") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val amt = khataAmount.toDoubleOrNull() ?: 0.0
+                            if (amt > 0) {
+                                onRecordKhata(insights.customer.id, amt, khataMode, khataPayMode, khataNote)
+                                khataAmount = ""
+                                khataNote = ""
+                            }
+                        },
+                        enabled = (khataAmount.toDoubleOrNull() ?: 0.0) > 0,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Save Khata Entry") }
+
+                    if (insights.khataHistory.isNotEmpty()) {
+                        Text("Recent Khata Entries", fontWeight = FontWeight.Bold)
+                        insights.khataHistory.take(5).forEach { tx ->
+                            Text(
+                                "• ${tx.note.ifBlank { tx.entryType }}: ${if (tx.signedDelta > 0) "+" else "-"}$cur${String.format(Locale.US, "%.0f", tx.amount)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (tx.signedDelta > 0) vc.danger else vc.success
+                            )
+                        }
+                    }
+
+                    Text(
+                        "Total Spend: $cur${String.format(Locale.US, "%.0f", insights.customer.totalSpent)} (${insights.customer.totalOrders} orders)",
                         fontWeight = FontWeight.SemiBold
                     )
                     Text("Recurring Products", fontWeight = FontWeight.Bold)

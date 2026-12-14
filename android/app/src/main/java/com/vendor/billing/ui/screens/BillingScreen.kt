@@ -1,5 +1,6 @@
 package com.vendor.billing.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +41,7 @@ import com.vendor.billing.ui.model.ShopCategoryConfig
 import com.vendor.billing.ui.theme.LocalVendorColors
 import com.vendor.billing.ui.util.formatBillReceipt
 import com.vendor.billing.ui.util.openWhatsAppShare
+import com.vendor.billing.ui.util.printOrderInvoice
 import java.util.Locale
 
 @Composable
@@ -51,7 +54,7 @@ fun BillingScreen(
     categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onQuantityChange: (productId: String, qty: Int) -> Unit,
-    onSubmitBill: (customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double) -> Unit,
+    onSubmitBill: (customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double, paidAmount: Double?) -> Unit,
     onCancelOrder: (orderId: String) -> Unit
 ) {
     val vc = LocalVendorColors.current
@@ -61,6 +64,7 @@ fun BillingScreen(
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
     var discountInput by remember { mutableStateOf("0") }
+    var paidInput by remember { mutableStateOf("") }
     var giftWrapEnabled by remember { mutableStateOf(false) }
     var paymentMode by remember { mutableStateOf("CASH") }
 
@@ -206,24 +210,57 @@ fun BillingScreen(
                         )
                     }
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("CASH" to "CASH", "UPI" to "UPI", "CARD" to "CARD", "CREDIT" to "Udhar").forEach { (mode, label) ->
+                            FilterChip(
+                                selected = paymentMode == mode,
+                                onClick = {
+                                    paymentMode = mode
+                                    if (mode == "CREDIT" && paidInput.isBlank()) paidInput = "0"
+                                    else if (mode != "CREDIT" && paidInput == "0") paidInput = ""
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    val paidVal = paidInput.toDoubleOrNull()?.coerceIn(0.0, finalTotal)
+                        ?: if (paymentMode == "CREDIT") 0.0 else finalTotal
+                    val dueVal = (finalTotal - paidVal).coerceAtLeast(0.0)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("CASH", "UPI", "CARD").forEach { mode ->
-                            FilterChip(
-                                selected = paymentMode == mode,
-                                onClick = { paymentMode = mode },
-                                label = { Text(mode) }
+                        OutlinedTextField(
+                            value = paidInput,
+                            onValueChange = { paidInput = it },
+                            label = { Text("Paid Now") },
+                            placeholder = { Text(String.format(Locale.US, "%.0f", paidVal)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Column(modifier = Modifier.weight(0.9f)) {
+                            Text(
+                                text = if (dueVal > 0) String.format(Locale.US, "Khata Due: %.0f", dueVal) else "Fully Paid",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (dueVal > 0) vc.danger else vc.success
                             )
                         }
-                        Spacer(modifier = Modifier.weight(1f))
                         Button(
                             onClick = {
-                                onSubmitBill(customerName, customerPhone, discount, paymentMode, giftWrapFee)
+                                val parsedPaid = paidInput.toDoubleOrNull()?.coerceIn(0.0, finalTotal)
+                                    ?: if (paymentMode == "CREDIT") 0.0 else null
+                                onSubmitBill(customerName, customerPhone, discount, paymentMode, giftWrapFee, parsedPaid)
                                 customerName = ""
                                 customerPhone = ""
                                 discountInput = "0"
+                                paidInput = ""
                                 giftWrapEnabled = false
                             },
                             enabled = totalItemsInCart > 0,
@@ -268,6 +305,14 @@ fun BillingScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = vc.mutedText
                             )
+                            if (order.dueAmount > 0) {
+                                Text(
+                                    text = String.format(Locale.US, "Paid: %.0f • Khata Due: %.0f", order.paidAmount, order.dueAmount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = vc.danger
+                                )
+                            }
                             Text(
                                 text = order.items.joinToString(", ") { "${it.productName} × ${it.quantity}" },
                                 style = MaterialTheme.typography.bodySmall,
@@ -276,10 +321,23 @@ fun BillingScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
                                     .padding(top = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                OutlinedButton(
+                                    onClick = { printOrderInvoice(context, shopProfile, order, thermal = false) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("A4 PDF")
+                                }
+                                OutlinedButton(
+                                    onClick = { printOrderInvoice(context, shopProfile, order, thermal = true) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("80mm")
+                                }
                                 OutlinedButton(
                                     onClick = {
                                         openWhatsAppShare(
@@ -290,7 +348,7 @@ fun BillingScreen(
                                     },
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Share WhatsApp")
+                                    Text("WhatsApp")
                                 }
                                 if (order.status == "COMPLETED") {
                                     TextButton(onClick = { onCancelOrder(order.id) }) {

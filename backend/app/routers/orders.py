@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
 
 from app.database import get_database
-from app.models.schemas import MovementType, OrderCreate, OrderOut, OrderStatus
+from app.models.schemas import KhataEntryType, MovementType, OrderCreate, OrderOut, OrderStatus, PaymentMode
 from app.routers.customers import upsert_customer_from_order
 from app.routers.products import record_stock_movement
 from app.security import get_current_shop
@@ -102,6 +102,26 @@ async def create_order(
     total_amount = round(taxable_amount + tax_amount, 2)
     estimated_profit = round(taxable_amount - total_cost, 2)
 
+    if payload.payment_mode == PaymentMode.CREDIT and payload.paid_amount is None:
+        paid_amount = 0.0
+    elif payload.paid_amount is not None:
+        paid_amount = round(min(payload.paid_amount, total_amount), 2)
+    else:
+        paid_amount = total_amount
+    due_amount = round(max(0.0, total_amount - paid_amount), 2)
+
+    clean_cust_name = payload.customer_name.strip()
+    clean_cust_phone = payload.customer_phone.strip()
+    is_walkin = (not clean_cust_phone) and (
+        not clean_cust_name or clean_cust_name.lower() == "walk-in customer"
+    )
+    if due_amount > 0 and is_walkin:
+        await _rollback_deductions(db, shop_id, deducted_records)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter customer name or 10-digit mobile number for Khata / Udhar bills.",
+        )
+
     customer_id = await upsert_customer_from_order(
         db=db,
         shop_id=shop_id,
@@ -109,27 +129,46 @@ async def create_order(
         customer_phone=payload.customer_phone,
     )
 
+    now = utc_now()
     order_doc = {
         "shop_id": shop_id,
         "customer_id": customer_id,
         "invoice_number": _generate_invoice_number(shop.get("invoice_prefix", "SNC")),
-        "customer_name": payload.customer_name.strip() or "Walk-in Customer",
-        "customer_phone": payload.customer_phone.strip(),
+        "customer_name": clean_cust_name or "Walk-in Customer",
+        "customer_phone": clean_cust_phone,
         "items": line_items,
         "subtotal": subtotal,
         "gift_wrap_charge": gift_wrap,
         "discount_amount": discount,
         "tax_amount": tax_amount,
         "total_amount": total_amount,
+        "paid_amount": paid_amount,
+        "due_amount": due_amount,
         "estimated_profit": estimated_profit,
         "payment_mode": payload.payment_mode.value,
         "status": OrderStatus.COMPLETED.value,
-        "created_at": utc_now(),
+        "created_at": now,
     }
 
     res = await db.orders.insert_one(order_doc)
     order_doc["_id"] = res.inserted_id
     order_id_str = str(res.inserted_id)
+
+    if due_amount > 0 and customer_id:
+        await db.khata_transactions.insert_one(
+            {
+                "shop_id": shop_id,
+                "customer_id": customer_id,
+                "order_id": order_id_str,
+                "invoice_number": order_doc["invoice_number"],
+                "entry_type": KhataEntryType.CREDIT_BILL.value,
+                "amount": due_amount,
+                "signed_delta": due_amount,
+                "payment_mode": payload.payment_mode.value,
+                "note": f"Udhar on Bill {order_doc['invoice_number']}",
+                "created_at": now,
+            }
+        )
 
     for product_doc, change_qty, prev_stock, new_stock in movement_snapshots:
         await record_stock_movement(
@@ -219,5 +258,23 @@ async def cancel_order(
                 note=f"Cancelled {updated_order['invoice_number']}",
                 order_id=str(updated_order["_id"]),
             )
+
+    due_to_reverse = round(float(updated_order.get("due_amount", 0.0)), 2)
+    cust_id = updated_order.get("customer_id")
+    if due_to_reverse > 0 and cust_id:
+        await db.khata_transactions.insert_one(
+            {
+                "shop_id": shop_id,
+                "customer_id": str(cust_id),
+                "order_id": str(updated_order["_id"]),
+                "invoice_number": updated_order["invoice_number"],
+                "entry_type": KhataEntryType.CANCEL_REVERSAL.value,
+                "amount": due_to_reverse,
+                "signed_delta": -due_to_reverse,
+                "payment_mode": PaymentMode.CREDIT.value,
+                "note": f"Cancelled Bill {updated_order['invoice_number']}",
+                "created_at": utc_now(),
+            }
+        )
 
     return serialize_order(updated_order)

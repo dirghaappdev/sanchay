@@ -338,6 +338,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     onAddCustomer = viewModel::addCustomer,
                     onOpenInsights = viewModel::openCustomerInsights,
                     onCloseInsights = viewModel::clearCustomerInsights,
+                    onRecordKhata = viewModel::recordKhataEntry,
                     onCreateOffer = viewModel::sendOfferNotification
                 )
                 else -> AnalyticsScreen(

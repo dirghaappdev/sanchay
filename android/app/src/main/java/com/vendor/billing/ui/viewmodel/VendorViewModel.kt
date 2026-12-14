@@ -265,7 +265,8 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
         customerPhone: String = "",
         discount: Double,
         paymentMode: String,
-        giftWrapCharge: Double = 0.0
+        giftWrapCharge: Double = 0.0,
+        paidAmount: Double? = null
     ) {
         val items = _uiState.value.cartQuantities.map { (pid, qty) ->
             OrderItemRequest(productId = pid, quantity = qty)
@@ -285,7 +286,8 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                         items = items,
                         giftWrapCharge = giftWrapCharge,
                         discountAmount = discount,
-                        paymentMode = paymentMode
+                        paymentMode = paymentMode,
+                        paidAmount = paidAmount
                     )
                 )
             }.onSuccess { order ->
@@ -370,6 +372,26 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearCustomerInsights() {
         _uiState.update { it.copy(selectedCustomerInsights = null) }
+    }
+
+    fun recordKhataEntry(customerId: String, amount: Double, entryType: String, paymentMode: String, note: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.recordKhataEntry(customerId, amount, entryType, paymentMode, note) }
+                .onSuccess { ins ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            selectedCustomerInsights = ins,
+                            statusMessage = if (entryType == "PAYMENT") "Payment recorded" else "Udhar recorded"
+                        )
+                    }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
     }
 
     fun sendOfferNotification(title: String, message: String, promoCode: String) {

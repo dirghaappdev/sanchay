@@ -63,6 +63,8 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.customers.create_index([("shop_id", ASCENDING), ("phone", ASCENDING)])
     await db.campaigns.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
     await db.reorder_drafts.create_index([("shop_id", ASCENDING)], unique=True)
+    await db.khata_transactions.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.khata_transactions.create_index([("shop_id", ASCENDING), ("customer_id", ASCENDING)])
 
 
 def get_database() -> Any:

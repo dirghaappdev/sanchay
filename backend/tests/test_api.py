@@ -124,6 +124,7 @@ class FakeDatabase:
         self.customers = FakeCollection()
         self.campaigns = FakeCollection()
         self.reorder_drafts = FakeCollection(unique_key_tuples=(("shop_id",),))
+        self.khata_transactions = FakeCollection()
 
 
 class SanchayApiTests(unittest.TestCase):
@@ -431,6 +432,71 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(all_offers.status_code, 200)
         self.assertEqual(len(all_offers.json()), 1)
 
+    def test_khata_credit_partial_payments_and_reversals(self) -> None:
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Kiran", "identifier": "kiran@sanchay.in", "password": "Password1"},
+        )
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put("/api/shop", headers=headers, json={"shop_name": "Kiran Store"})
+        prod = self.client.post(
+            "/api/products",
+            headers=headers,
+            json={"sku": "DAL-1", "name": "Toor Dal", "cost_price": 100, "selling_price": 150, "stock_qty": 20},
+        ).json()
+
+        # Walk-in credit bill must be rejected without restoring missing customer
+        bad_credit = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={
+                "customer_name": "Walk-in Customer",
+                "items": [{"product_id": prod["id"], "quantity": 1}],
+                "payment_mode": "CREDIT",
+            },
+        )
+        self.assertEqual(bad_credit.status_code, 400)
+
+        # Partial payment order: total 300, paid 100, due 200
+        partial = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={
+                "customer_name": "Ramesh Joshi",
+                "customer_phone": "9822001122",
+                "items": [{"product_id": prod["id"], "quantity": 2}],
+                "payment_mode": "UPI",
+                "paid_amount": 100.0,
+            },
+        )
+        self.assertEqual(partial.status_code, 201, partial.text)
+        p_order = partial.json()
+        self.assertEqual(p_order["total_amount"], 300.0)
+        self.assertEqual(p_order["paid_amount"], 100.0)
+        self.assertEqual(p_order["due_amount"], 200.0)
+
+        # Check customer khata balance == 200.0
+        custs = self.client.get("/api/customers", headers=headers).json()
+        self.assertEqual(len(custs), 1)
+        cid = custs[0]["id"]
+        self.assertEqual(custs[0]["khata_balance"], 200.0)
+
+        # Record repayment of 75.0 -> balance becomes 125.0
+        repay = self.client.post(
+            f"/api/customers/{cid}/khata",
+            headers=headers,
+            json={"amount": 75.0, "entry_type": "PAYMENT", "payment_mode": "CASH", "note": "Cash jama"},
+        )
+        self.assertEqual(repay.status_code, 201, repay.text)
+        self.assertEqual(repay.json()["khata_balance"], 125.0)
+        self.assertEqual(len(repay.json()["khata_history"]), 2)
+
+        # Cancel the partial order -> reverses the 200.0 credit bill -> balance -75.0 (advance)
+        cancel = self.client.post(f"/api/orders/{p_order['id']}/cancel", headers=headers)
+        self.assertEqual(cancel.status_code, 200)
+        insights_after = self.client.get(f"/api/customers/{cid}/insights", headers=headers).json()
+        self.assertEqual(insights_after["khata_balance"], -75.0)
+
     def test_sqlite_disk_persistence_survives_restart(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_file = str(Path(tmpdir) / "persist.db")
@@ -494,7 +560,7 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("name ~* $4", where_sql)
         self.assertEqual(params, ["shop123", True, 2, "lip", "lip"])
         self.assertEqual(_build_order_by(TABLE_SPECS["orders"], [("created_at", -1)]), " ORDER BY created_at DESC")
-        self.assertEqual(len(TABLE_SPECS), 8)
+        self.assertEqual(len(TABLE_SPECS), 9)
 
 
 if __name__ == "__main__":

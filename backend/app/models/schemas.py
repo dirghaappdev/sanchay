@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -234,6 +234,7 @@ class OrderCreate(BaseModel):
     discount_amount: float = Field(default=0.0, ge=0)
     tax_percent: Optional[float] = Field(default=None, ge=0, le=100)
     payment_mode: PaymentMode = PaymentMode.CASH
+    paid_amount: Optional[float] = Field(default=None, ge=0)
 
     @field_validator("customer_phone")
     @classmethod
@@ -271,6 +272,8 @@ class OrderOut(BaseModel):
     discount_amount: float
     tax_amount: float
     total_amount: float
+    paid_amount: float = 0.0
+    due_amount: float = 0.0
     estimated_profit: float
     payment_mode: PaymentMode
     status: OrderStatus
@@ -367,7 +370,36 @@ class CustomerOut(BaseModel):
     total_orders: int
     total_spent: float
     this_month_spent: float
+    khata_balance: float = 0.0
     last_order_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class KhataEntryType(str, Enum):
+    CREDIT_BILL = "CREDIT_BILL"
+    PAYMENT = "PAYMENT"
+    MANUAL_UDHAR = "MANUAL_UDHAR"
+    CANCEL_REVERSAL = "CANCEL_REVERSAL"
+
+
+class KhataEntryCreate(BaseModel):
+    amount: float = Field(..., gt=0)
+    entry_type: Literal["PAYMENT", "MANUAL_UDHAR"] = "PAYMENT"
+    payment_mode: PaymentMode = PaymentMode.CASH
+    note: str = Field(default="", max_length=250)
+
+
+class KhataTransactionOut(BaseModel):
+    id: str
+    shop_id: str
+    customer_id: str
+    order_id: Optional[str] = None
+    invoice_number: str = ""
+    entry_type: KhataEntryType
+    amount: float
+    signed_delta: float
+    payment_mode: PaymentMode = PaymentMode.CASH
+    note: str = ""
     created_at: datetime
 
 
@@ -391,6 +423,8 @@ class CustomerInsightsOut(BaseModel):
     customer: CustomerOut
     recurring_products: list[RecurringProductOut]
     monthly_buying: list[MonthlySpendPoint]
+    khata_balance: float = 0.0
+    khata_history: list[KhataTransactionOut] = []
 
 
 class CampaignCreate(BaseModel):

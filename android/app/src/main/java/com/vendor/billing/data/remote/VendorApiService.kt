@@ -104,6 +104,12 @@ interface VendorApiService {
     @GET("api/customers/{id}/insights")
     suspend fun getCustomerInsights(@Path("id") customerId: String): CustomerInsights
 
+    @POST("api/customers/{id}/khata")
+    suspend fun recordKhataEntry(
+        @Path("id") customerId: String,
+        @Body request: KhataEntryRequest
+    ): CustomerInsights
+
     @GET("api/notifications")
     suspend fun getNotifications(): List<Campaign>
 

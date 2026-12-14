@@ -181,6 +181,7 @@ class LocalSQLiteDatabase:
         self.customers = SQLiteCollection(self._conn, self._lock, "customers")
         self.campaigns = SQLiteCollection(self._conn, self._lock, "campaigns")
         self.reorder_drafts = SQLiteCollection(self._conn, self._lock, "reorder_drafts", unique_key_tuples=(("shop_id",),))
+        self.khata_transactions = SQLiteCollection(self._conn, self._lock, "khata_transactions")
 
     def close(self) -> None:
         self._conn.close()

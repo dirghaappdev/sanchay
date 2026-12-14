@@ -126,7 +126,9 @@
       share: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path stroke-linecap="round" d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>`,
       download: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>`,
       bell: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>`,
-      trash: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>`
+      trash: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>`,
+      printer: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>`,
+      sms: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`
     };
 
     const PALETTES = [
@@ -333,10 +335,12 @@
       customerName: "",
       customerPhone: "",
       custSearch: "",
+      custKhataOnly: false,
       custSubTab: "list",
       discount: "0",
       giftWrap: false,
-      paymentMode: "CASH"
+      paymentMode: "CASH",
+      paidAmountDraft: ""
     };
 
     function t() { return I18N[state.lang]; }
@@ -672,13 +676,34 @@
         return;
       }
       const cfg = getShopProfileConfig();
+      const subtotal = state.products.reduce((s, p) => s + (state.cart[p.id] || 0) * p.selling_price, 0);
+      const wrap = (cfg.showGiftWrap && state.giftWrap) ? wrapFeeVal() : 0;
+      const discount = Math.min(subtotal + wrap, Math.max(0, parseFloat(state.discount) || 0));
+      const finalTotal = Math.max(0, subtotal + wrap - discount);
+
+      let paidAmount = null;
+      if (state.paidAmountDraft !== "" && !isNaN(parseFloat(state.paidAmountDraft))) {
+        paidAmount = Math.max(0, Math.min(finalTotal, parseFloat(state.paidAmountDraft)));
+      } else if (state.paymentMode === "CREDIT") {
+        paidAmount = 0;
+      }
+
+      const expectedDue = paidAmount === null ? 0 : Math.max(0, finalTotal - paidAmount);
+      const cleanName = state.customerName.trim();
+      const isWalkin = !phoneCheck.value && (!cleanName || cleanName.toLowerCase() === "walk-in customer");
+      if (expectedDue > 0 && isWalkin) {
+        showToast("Enter customer name or 10-digit phone for Khata / Udhar bills.", true);
+        return;
+      }
+
       const payload = {
-        customer_name: state.customerName.trim() || "Walk-in Customer",
+        customer_name: cleanName || "Walk-in Customer",
         customer_phone: phoneCheck.value,
         items,
-        gift_wrap_charge: (cfg.showGiftWrap && state.giftWrap) ? wrapFeeVal() : 0,
-        discount_amount: Math.max(0, parseFloat(state.discount) || 0),
-        payment_mode: state.paymentMode
+        gift_wrap_charge: wrap,
+        discount_amount: discount,
+        payment_mode: state.paymentMode,
+        ...(paidAmount !== null ? { paid_amount: paidAmount } : {})
       };
       try {
         const order = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
@@ -686,9 +711,10 @@
         state.customerName = "";
         state.customerPhone = "";
         state.discount = "0";
+        state.paidAmountDraft = "";
         state.giftWrap = false;
         state.billHistoryMode = true;
-        showToast(`Created ${order.invoice_number} (${cur()}${order.total_amount})`);
+        showToast(order.due_amount > 0 ? `Created ${order.invoice_number} (Due: ${cur()}${order.due_amount})` : `Created ${order.invoice_number} (${cur()}${order.total_amount})`);
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
@@ -730,9 +756,107 @@
       if (order.discount_amount > 0) lines.push(`Discount: -${cur()}${Number(order.discount_amount).toFixed(2)}`);
       if (order.tax_amount > 0) lines.push(`Tax: ${cur()}${Number(order.tax_amount).toFixed(2)}`);
       lines.push(`*Total: ${cur()}${Number(order.total_amount).toFixed(2)}* (${order.payment_mode})`);
+      if (Number(order.due_amount || 0) > 0) {
+        lines.push(`Paid: ${cur()}${Number(order.paid_amount || 0).toFixed(2)} | *Balance Due (Khata): ${cur()}${Number(order.due_amount).toFixed(2)}*`);
+      }
       if (s.upi_id) lines.push(`UPI ID: ${s.upi_id}`);
       lines.push(`Thank you for shopping with us!`);
       return lines.join("\n");
+    }
+
+    function printInvoicePDF(orderId, layout = "a4") {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      const s = state.shop || {};
+      const logoSrc = shopLogoSrc().startsWith("/") ? (window.location.origin + shopLogoSrc()) : shopLogoSrc();
+      const isThermal = layout === "thermal";
+      const pageRule = isThermal ? "@page { size: 80mm auto; margin: 4mm; }" : "@page { size: A4; margin: 14mm; }";
+      const rowsHtml = o.items.map((item, idx) => `
+        <tr>
+          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;">${isThermal ? "" : (idx + 1) + ". "}${escapeHtml(item.product_name)}</td>
+          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:center;">${item.quantity}</td>
+          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:right;">${cur()}${Number(item.unit_price).toFixed(2)}</td>
+          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;">${cur()}${Number(item.line_total).toFixed(2)}</td>
+        </tr>`).join("");
+
+      const paidVal = Number(o.paid_amount ?? o.total_amount);
+      const dueVal = Number(o.due_amount ?? 0);
+      const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(o.invoice_number)}</title>
+        <style>
+          ${pageRule}
+          body { font-family: Arial, sans-serif; color: #111827; margin: 0; padding: ${isThermal ? "6px" : "18px"}; font-size: ${isThermal ? "11px" : "13px"}; }
+          .wrap { max-width: ${isThermal ? "72mm" : "740px"}; margin: 0 auto; }
+          .hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 10px; }
+          .brand { display: flex; align-items: center; gap: 10px; }
+          .brand img { width: ${isThermal ? "34px" : "52px"}; height: ${isThermal ? "34px" : "52px"}; object-fit: cover; border-radius: 8px; border: 1px solid #d1d5db; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+          th { text-align: left; border-bottom: 1.5px solid #111827; padding: ${isThermal ? "4px 2px" : "8px 6px"}; font-size: ${isThermal ? "10px" : "12px"}; background: #f9fafb; }
+          .tot { margin-top: 10px; width: 100%; border-top: 1.5px solid #111827; padding-top: 8px; }
+          .row { display: flex; justify-content: space-between; margin: 3px 0; }
+          .grand { font-size: ${isThermal ? "14px" : "17px"}; font-weight: 800; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #9ca3af; }
+          .foot { text-align: center; margin-top: 14px; font-size: ${isThermal ? "10px" : "11px"}; color: #4b5563; border-top: 1px dashed #d1d5db; padding-top: 8px; }
+          @media print { .no-print { display: none !important; } }
+        </style></head><body><div class="wrap">
+          <div class="no-print" style="text-align:right;margin-bottom:8px;">
+            <button onclick="window.print()" style="padding:6px 14px;background:#111827;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;">Print / Save PDF</button>
+          </div>
+          <div class="hdr">
+            <div class="brand">
+              <img src="${escapeHtml(logoSrc)}" alt="Logo" />
+              <div>
+                <div style="font-size:${isThermal ? "14px" : "20px"};font-weight:800;">${escapeHtml(s.shop_name || "Sanchay")}</div>
+                ${s.address || s.city ? `<div style="font-size:10px;color:#4b5563;">${escapeHtml([s.address, s.city].filter(Boolean).join(", "))}</div>` : ""}
+                ${s.phone ? `<div style="font-size:10px;color:#4b5563;">Ph: ${escapeHtml(s.phone)}</div>` : ""}
+                ${s.gst_number ? `<div style="font-size:10px;font-weight:700;">GSTIN: ${escapeHtml(s.gst_number)}</div>` : ""}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800;font-size:${isThermal ? "11px" : "14px"};">INVOICE</div>
+              <div style="font-size:10px;font-weight:700;">${escapeHtml(o.invoice_number)}</div>
+              <div style="font-size:10px;color:#4b5563;">${new Date(o.created_at).toLocaleString()}</div>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;font-size:${isThermal ? "10px" : "12px"};">
+            <strong>Bill To:</strong> ${escapeHtml(o.customer_name)}${o.customer_phone ? ` (${escapeHtml(o.customer_phone)})` : ""} &nbsp;|&nbsp; <strong>Mode:</strong> ${escapeHtml(o.payment_mode)}
+          </div>
+          <table>
+            <thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amt</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div class="tot">
+            <div class="row"><span>Subtotal</span><span>${cur()}${Number(o.subtotal).toFixed(2)}</span></div>
+            ${o.gift_wrap_charge > 0 ? `<div class="row"><span>Gift Wrap</span><span>${cur()}${Number(o.gift_wrap_charge).toFixed(2)}</span></div>` : ""}
+            ${o.discount_amount > 0 ? `<div class="row"><span>Discount</span><span>-${cur()}${Number(o.discount_amount).toFixed(2)}</span></div>` : ""}
+            ${o.tax_amount > 0 ? `<div class="row"><span>Tax</span><span>${cur()}${Number(o.tax_amount).toFixed(2)}</span></div>` : ""}
+            <div class="row grand"><span>Grand Total</span><span>${cur()}${Number(o.total_amount).toFixed(2)}</span></div>
+            <div class="row"><span>Paid Amount</span><span>${cur()}${paidVal.toFixed(2)}</span></div>
+            ${dueVal > 0 ? `<div class="row" style="color:#b91c1c;font-weight:700;"><span>Balance Due (Khata)</span><span>${cur()}${dueVal.toFixed(2)}</span></div>` : ""}
+          </div>
+          <div class="foot">
+            ${s.upi_id ? `<div><strong>UPI ID:</strong> ${escapeHtml(s.upi_id)}</div>` : ""}
+            <div>Thank you for shopping with ${escapeHtml(s.shop_name || "us")}!</div>
+          </div>
+        </div>
+        <script>window.onload = function() { setTimeout(function(){ window.print(); }, 250); };<\/script>
+      </body></html>`;
+
+      const win = window.open("", "_blank", isThermal ? "width=420,height=700" : "width=900,height=800");
+      if (win) {
+        win.document.open();
+        win.document.write(htmlDoc);
+        win.document.close();
+      } else {
+        let frame = document.getElementById("printFrame");
+        if (!frame) {
+          frame = document.createElement("iframe");
+          frame.id = "printFrame";
+          frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+          document.body.appendChild(frame);
+        }
+        frame.contentWindow.document.open();
+        frame.contentWindow.document.write(htmlDoc);
+        frame.contentWindow.document.close();
+      }
     }
 
     function shareBillWhatsApp(orderId) {
@@ -885,6 +1009,86 @@
       } catch (err) {
         showToast(err.message, true);
       }
+    }
+
+    function buildOfferSmsText(title, message, promoCode) {
+      const s = state.shop || {};
+      return [
+        `${title} - ${s.shop_name || "Sanchay"}`,
+        message,
+        promoCode ? `Promo Code: ${promoCode}` : "",
+        s.address ? `Visit: ${s.address}` : ""
+      ].filter(Boolean).join(" | ");
+    }
+
+    function launchBulkSms(campaignId) {
+      const cp = state.campaigns.find(x => x.id === campaignId);
+      if (!cp || !cp.recipients || cp.recipients.length === 0) {
+        showToast("No customer phone numbers available for SMS.", true);
+        return;
+      }
+      const phones = cp.recipients.map(r => {
+        const d = String(r.phone || "").replace(/\D/g, "");
+        return d.length === 10 ? d : d;
+      }).filter(Boolean);
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const sep = isIOS ? ";" : ",";
+      const body = buildOfferSmsText(cp.title, cp.message, cp.promo_code);
+      const url = `sms:${phones.join(sep)}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
+      window.location.href = url;
+    }
+
+    function sendSingleSms(phone, message) {
+      const d = String(phone || "").replace(/\D/g, "");
+      if (!d) return;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      window.location.href = `sms:${d}${isIOS ? "&" : "?"}body=${encodeURIComponent(message)}`;
+    }
+
+    async function copyOfferForSms(campaignId) {
+      const cp = state.campaigns.find(x => x.id === campaignId);
+      if (!cp) return;
+      const phones = (cp.recipients || []).map(r => r.phone).filter(Boolean).join(", ");
+      const text = `Numbers: ${phones}\n\nMessage:\n${buildOfferSmsText(cp.title, cp.message, cp.promo_code)}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Copied all customer numbers & SMS text!");
+      } catch (_) {
+        downloadFile("bulk-sms-recipients.txt", text);
+      }
+    }
+
+    async function submitKhataEntry(e, customerId) {
+      e.preventDefault();
+      const f = e.target;
+      const amount = parseFloat(f.amount.value);
+      if (!amount || amount <= 0) {
+        showToast("Enter a valid amount greater than 0.", true);
+        return;
+      }
+      try {
+        state.selectedCustomerInsights = await api(`/api/customers/${customerId}/khata`, {
+          method: "POST",
+          body: JSON.stringify({
+            amount,
+            entry_type: f.entryType.value,
+            payment_mode: f.paymentMode.value,
+            note: f.note.value.trim()
+          })
+        });
+        showToast(f.entryType.value === "PAYMENT" ? `Recorded payment ${cur()}${amount}` : `Added Udhar ${cur()}${amount}`);
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function sendKhataReminder(channel, phone, name, balance) {
+      const s = state.shop || {};
+      const upiPart = s.upi_id ? ` You can pay via UPI: ${s.upi_id}.` : "";
+      const msg = `Hi ${name}, gentle reminder from ${s.shop_name || "our shop"}: your pending Khata balance is ${cur()}${Number(balance).toFixed(2)}.${upiPart} Thank you!`;
+      if (channel === "sms") sendSingleSms(phone, msg);
+      else openWhatsApp(phone, msg);
     }
 
     function sendOfferToCustomer(phone, name, title, message, promoCode) {
@@ -1427,12 +1631,26 @@
               <input type="tel" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = this.value" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
               <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
             </div>
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               ${cfg.showGiftWrap ? `<button onclick="state.giftWrap = !state.giftWrap; render();" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.giftWrap ? "background: var(--v-secondary); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${SVG.gift}<span>${L.giftWrap} (+${cur()}${wrapFeeVal()})</span></button>` : `<span></span>`}
-              <div class="flex gap-1">
-                ${["CASH", "UPI", "CARD"].map(m => `<button onclick="state.paymentMode = '${m}'; render();" class="text-xs font-semibold px-2 py-1.5 rounded-lg border cursor-pointer" style="${state.paymentMode === m ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${m}</button>`).join("")}
+              <div class="flex flex-wrap gap-1">
+                ${[["CASH", "CASH"], ["UPI", "UPI"], ["CARD", "CARD"], ["CREDIT", "Udhar"]].map(([val, label]) => `<button onclick="state.paymentMode = '${val}'; if('${val}'==='CREDIT' && state.paidAmountDraft===''){state.paidAmountDraft='0';} else if('${val}'!=='CREDIT' && state.paidAmountDraft==='0'){state.paidAmountDraft='';} render();" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="${state.paymentMode === val ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${label}</button>`).join("")}
               </div>
             </div>
+            ${totalItems > 0 ? (() => {
+              const paidNum = state.paidAmountDraft !== "" && !isNaN(parseFloat(state.paidAmountDraft))
+                ? Math.max(0, Math.min(finalTotal, parseFloat(state.paidAmountDraft)))
+                : (state.paymentMode === "CREDIT" ? 0 : finalTotal);
+              const dueNum = Math.max(0, finalTotal - paidNum);
+              return `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
+                  <div class="flex items-center gap-2">
+                    <span class="font-semibold" style="color: var(--v-muted);">Paid Now:</span>
+                    <input id="paidDraftInput" type="number" min="0" max="${finalTotal}" step="0.01" value="${escapeHtml(state.paidAmountDraft)}" oninput="state.paidAmountDraft = this.value; render();" placeholder="${paidNum.toFixed(0)}" class="w-24 text-xs px-2 py-1 rounded-lg border font-bold text-right" style="background: var(--v-card); border-color: var(--v-border);" />
+                  </div>
+                  <span class="font-bold tabular-nums" style="color: ${dueNum > 0 ? "var(--v-danger)" : "var(--v-success)"};">${dueNum > 0 ? `Khata Due: ${cur()}${dueNum.toFixed(0)}` : "Fully Paid"}</span>
+                </div>`;
+            })() : ""}
             <button onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-40" style="background: var(--v-success); color: #fff;" ${totalItems === 0 ? "disabled" : ""}>${L.createBill} (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})</button>
           </div>
         ` : `
@@ -1441,10 +1659,13 @@
               <div class="rounded-2xl p-3.5 border space-y-1.5" style="background: var(--v-card); border-color: var(--v-border);">
                 <div class="flex items-center justify-between"><span class="text-sm font-bold">${escapeHtml(o.invoice_number)}</span><span class="text-sm font-bold tabular-nums" style="color: ${o.status === "COMPLETED" ? "var(--v-success)" : "var(--v-danger)"};">${cur()}${Number(o.total_amount).toFixed(0)}</span></div>
                 <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(o.customer_name)}${o.customer_phone ? " (" + escapeHtml(o.customer_phone) + ")" : ""} • ${o.payment_mode}${o.gift_wrap_charge > 0 ? " • Gift Wrap" : ""} • ${o.status}</div>
+                ${Number(o.due_amount || 0) > 0 ? `<div class="text-[11px] font-bold" style="color: var(--v-danger);">Paid: ${cur()}${Number(o.paid_amount || 0).toFixed(0)} • Khata Due: ${cur()}${Number(o.due_amount).toFixed(0)}</div>` : ""}
                 <div class="text-xs">${o.items.map(i => `${escapeHtml(i.product_name)} × ${i.quantity}`).join(", ")}</div>
-                <div class="flex flex-wrap items-center gap-2 pt-1.5">
-                  <button onclick="shareBillWhatsApp('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>Share on WhatsApp</span></button>
-                  <button onclick="downloadBillReceipt('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>Receipt</span></button>
+                <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+                  <button onclick="printInvoicePDF('${o.id}', 'a4')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${SVG.printer}<span>A4 PDF</span></button>
+                  <button onclick="printInvoicePDF('${o.id}', 'thermal')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.printer}<span>80mm</span></button>
+                  <button onclick="shareBillWhatsApp('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>WhatsApp</span></button>
+                  <button onclick="downloadBillReceipt('${o.id}')" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>TXT</span></button>
                   ${o.status === "COMPLETED" ? `<button onclick="cancelOrder('${o.id}')" class="text-xs font-semibold hover:underline cursor-pointer ml-auto" style="color: var(--v-danger);">${L.cancelRestore}</button>` : ""}
                 </div>
               </div>`).join("")}
@@ -1454,6 +1675,8 @@
     function renderCustomers() {
       if (state.selectedCustomerInsights) {
         const ins = state.selectedCustomerInsights, c = ins.customer;
+        const khataBal = Number(ins.khata_balance ?? c.khata_balance ?? 0);
+        const khataHist = ins.khata_history || [];
         const maxMonth = Math.max(1, ...ins.monthly_buying.map(m => m.total_spent));
         return `
           <div class="flex items-center justify-between gap-2">
@@ -1463,6 +1686,50 @@
             </div>
             <button onclick="state.selectedCustomerInsights=null; render();" class="text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Back</button>
           </div>
+          <section class="rounded-2xl p-4 border space-y-3" style="background: var(--v-card); border-color: var(--v-border);">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">Khata / Udhar Balance</h3>
+                <div class="text-xl font-extrabold tabular-nums mt-0.5" style="color: ${khataBal > 0 ? "var(--v-danger)" : "var(--v-success)"};">
+                  ${khataBal > 0 ? `Due: ${cur()}${khataBal.toFixed(2)}` : (khataBal < 0 ? `Advance: ${cur()}${Math.abs(khataBal).toFixed(2)}` : `Settled (${cur()}0)`)}
+                </div>
+              </div>
+              ${(khataBal > 0 && c.phone) ? `
+                <div class="flex gap-1.5">
+                  <button onclick='sendKhataReminder("whatsapp", ${JSON.stringify(c.phone)}, ${JSON.stringify(c.name)}, ${khataBal})' class="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">WhatsApp</button>
+                  <button onclick='sendKhataReminder("sms", ${JSON.stringify(c.phone)}, ${JSON.stringify(c.name)}, ${khataBal})' class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">SMS</button>
+                </div>` : ""}
+            </div>
+            <form onsubmit="submitKhataEntry(event, '${c.id}')" class="p-3 rounded-xl border space-y-2" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <div class="grid grid-cols-12 gap-2">
+                <select name="entryType" class="col-span-5 text-xs px-2 py-2 rounded-lg border font-semibold" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+                  <option value="PAYMENT">Got Payment (Jama)</option>
+                  <option value="MANUAL_UDHAR">Add Udhar (Bakaya)</option>
+                </select>
+                <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Amount (${cur()})" class="col-span-4 text-xs px-2.5 py-2 rounded-lg border font-bold" style="background: var(--v-card); border-color: var(--v-border);" />
+                <select name="paymentMode" class="col-span-3 text-xs px-2 py-2 rounded-lg border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+                  <option value="CASH">CASH</option>
+                  <option value="UPI">UPI</option>
+                  <option value="CARD">CARD</option>
+                </select>
+              </div>
+              <div class="flex gap-2">
+                <input name="note" placeholder="Optional note (e.g. cash received)" class="flex-1 text-xs px-2.5 py-2 rounded-lg border" style="background: var(--v-card); border-color: var(--v-border);" />
+                <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save Entry</button>
+              </div>
+            </form>
+            ${khataHist.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">No Khata transactions yet.</p>` : `
+              <div class="space-y-1.5 max-h-48 overflow-y-auto">
+                ${khataHist.map(tx => `
+                  <div class="flex items-center justify-between text-xs py-1.5 border-b last:border-b-0" style="border-color: var(--v-border);">
+                    <div>
+                      <div class="font-semibold">${escapeHtml(tx.note || tx.entry_type)}</div>
+                      <div style="color: var(--v-muted);">${new Date(tx.created_at).toLocaleDateString()} • ${tx.payment_mode}</div>
+                    </div>
+                    <span class="font-bold tabular-nums" style="color: ${tx.signed_delta > 0 ? "var(--v-danger)" : "var(--v-success)"};">${tx.signed_delta > 0 ? "+" : "-"}${cur()}${Number(tx.amount).toFixed(0)}</span>
+                  </div>`).join("")}
+              </div>`}
+          </section>
           <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
             <h3 class="text-sm font-bold">Regular / Recurring Products</h3>
             ${ins.recurring_products.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">No completed orders for this customer yet.</p>` : ins.recurring_products.map(rp => `
@@ -1485,13 +1752,25 @@
       }
 
       const q = state.custSearch.trim().toLowerCase();
-      const filtered = state.customers.filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || "").includes(q));
+      const totalKhataDue = state.customers.reduce((sum, c) => sum + Math.max(0, Number(c.khata_balance || 0)), 0);
+      const dueCustomersCount = state.customers.filter(c => Number(c.khata_balance || 0) > 0).length;
+      const filtered = state.customers.filter(c =>
+        (!state.custKhataOnly || Number(c.khata_balance || 0) > 0) &&
+        (!q || c.name.toLowerCase().includes(q) || (c.phone || "").includes(q))
+      );
       return `
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="state.custSubTab='list'; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.custSubTab === 'list' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">Customers (${state.customers.length})</button>
-          <button onclick="state.custSubTab='notify'; render();" class="text-xs font-bold py-2 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer" style="${state.custSubTab === 'notify' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${SVG.bell}<span>Sale / Offers</span></button>
+          <button onclick="state.custSubTab='list'; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.custSubTab === 'list' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">Customers &amp; Khata (${state.customers.length})</button>
+          <button onclick="state.custSubTab='notify'; render();" class="text-xs font-bold py-2 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer" style="${state.custSubTab === 'notify' ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${SVG.bell}<span>Offers &amp; Bulk SMS</span></button>
         </div>
         ${state.custSubTab === "list" ? `
+          <div class="rounded-2xl p-3.5 border flex items-center justify-between gap-2" style="background: var(--v-card); border-color: var(--v-border);">
+            <div>
+              <div class="text-xs font-semibold" style="color: var(--v-muted);">Total Khata Receivable (${dueCustomersCount} customers)</div>
+              <div class="text-lg font-extrabold tabular-nums" style="color: ${totalKhataDue > 0 ? "var(--v-danger)" : "var(--v-success)"};">${cur()}${totalKhataDue.toFixed(0)}</div>
+            </div>
+            <button onclick="state.custKhataOnly = !state.custKhataOnly; render();" class="text-xs font-bold px-3 py-1.5 rounded-xl border cursor-pointer" style="${state.custKhataOnly ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${state.custKhataOnly ? "Showing Khata Due" : "Filter Khata Due"}</button>
+          </div>
           <div class="flex items-center justify-between gap-2">
             <div class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
               <span style="color: var(--v-muted);">${SVG.search}</span>
@@ -1500,7 +1779,9 @@
             <button onclick="openAddCustomerModal()" class="text-xs font-bold px-3 py-2.5 rounded-xl flex items-center gap-1 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>Add</span></button>
           </div>
           <div class="space-y-2">
-            ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">Customers are automatically saved when you create bills with a name or phone!</div>` : filtered.map(c => `
+            ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">Customers are automatically saved when you create bills with a name or phone!</div>` : filtered.map(c => {
+              const bal = Number(c.khata_balance || 0);
+              return `
               <div class="rounded-2xl p-3.5 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -1509,20 +1790,23 @@
                   </div>
                   <div class="text-right">
                     <div class="text-sm font-bold tabular-nums">${cur()}${Number(c.total_spent).toFixed(0)}</div>
-                    <div class="text-[11px]" style="color: var(--v-success);">This month: ${cur()}${Number(c.this_month_spent).toFixed(0)}</div>
+                    ${bal > 0
+                      ? `<div class="text-[11px] font-bold" style="color: var(--v-danger);">Khata Due: ${cur()}${bal.toFixed(0)}</div>`
+                      : `<div class="text-[11px]" style="color: var(--v-success);">This mo: ${cur()}${Number(c.this_month_spent).toFixed(0)}</div>`}
                   </div>
                 </div>
-                <button onclick="openCustomerInsights('${c.id}')" class="w-full text-xs font-semibold py-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View Regular Products &amp; Monthly Buying</button>
-              </div>`).join("")}
+                <button onclick="openCustomerInsights('${c.id}')" class="w-full text-xs font-semibold py-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Khata Ledger, Regular Products &amp; Monthly Buying</button>
+              </div>`;
+            }).join("")}
           </div>
         ` : `
           <form onsubmit="submitSaleNotification(event)" class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
             <h3 class="text-sm font-bold">Send Sale / Offer Notification</h3>
-            <p class="text-xs" style="color: var(--v-muted);">Create an offer and send it to your saved customers via WhatsApp or export list.</p>
+            <p class="text-xs" style="color: var(--v-muted);">Create an offer and launch your phone's Messages app with all customers pre-filled (free SMS plan), or share via WhatsApp.</p>
             <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Offer Title *</label><input name="title" required placeholder="e.g. Weekend 20% OFF Beauty Sale!" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
             <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Message *</label><textarea name="message" required rows="2" placeholder="Visit our shop this weekend for flat 20% off on cosmetics & gift sets!" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"></textarea></div>
             <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Promo Code (Optional)</label><input name="promoCode" placeholder="e.g. GLOW20" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
-            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save &amp; Prepare Offer Notification</button>
+            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save &amp; Prepare Bulk SMS / Offers</button>
           </form>
           <div class="space-y-2.5">
             ${state.campaigns.map(cp => `
@@ -1534,13 +1818,21 @@
                   </div>
                   <button onclick="downloadCustomerBroadcastCSV('${cp.id}')" class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>CSV</span></button>
                 </div>
-                <div class="text-xs font-semibold" style="color: var(--v-muted);">Send to Customers (${cp.recipients_count} with phone):</div>
-                ${cp.recipients.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">Add 10-digit phone numbers to customers to send via WhatsApp.</p>` : `
+                ${cp.recipients_count > 0 ? `
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="launchBulkSms('${cp.id}')" class="inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2 px-2 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.sms}<span>Open Bulk SMS (${cp.recipients_count})</span></button>
+                    <button onclick="copyOfferForSms('${cp.id}')" class="inline-flex items-center justify-center gap-1 text-xs font-semibold py-2 px-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">Copy Numbers &amp; Text</button>
+                  </div>` : ""}
+                <div class="text-xs font-semibold" style="color: var(--v-muted);">Send Individually (${cp.recipients_count} with phone):</div>
+                ${cp.recipients.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">Add 10-digit phone numbers to customers to send via SMS or WhatsApp.</p>` : `
                   <div class="space-y-1.5 max-h-48 overflow-y-auto">
                     ${cp.recipients.map(r => `
                       <div class="flex items-center justify-between p-2 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
                         <span><strong>${escapeHtml(r.name)}</strong> (${escapeHtml(r.phone)})</span>
-                        <button onclick='sendOfferToCustomer(${JSON.stringify(r.phone)}, ${JSON.stringify(r.name)}, ${JSON.stringify(cp.title)}, ${JSON.stringify(cp.message)}, ${JSON.stringify(cp.promo_code)})' class="px-2.5 py-1 rounded-lg text-white font-semibold cursor-pointer" style="background: var(--v-success);">WhatsApp</button>
+                        <div class="flex gap-1">
+                          <button onclick='sendSingleSms(${JSON.stringify(r.phone)}, buildOfferSmsText(${JSON.stringify(cp.title)}, ${JSON.stringify(cp.message)}, ${JSON.stringify(cp.promo_code)}))' class="px-2 py-1 rounded-lg border font-semibold cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">SMS</button>
+                          <button onclick='sendOfferToCustomer(${JSON.stringify(r.phone)}, ${JSON.stringify(r.name)}, ${JSON.stringify(cp.title)}, ${JSON.stringify(cp.message)}, ${JSON.stringify(cp.promo_code)})' class="px-2.5 py-1 rounded-lg text-white font-semibold cursor-pointer" style="background: var(--v-success);">WhatsApp</button>
+                        </div>
                       </div>`).join("")}
                   </div>`}
               </div>`).join("")}

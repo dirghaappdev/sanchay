@@ -245,6 +245,28 @@ TABLE_SPECS: dict[str, TableSpec] = {
         );
         """,
     ),
+    "khata_transactions": TableSpec(
+        name="khata_transactions",
+        columns={
+            "id": "text",
+            "shop_id": "text",
+            "customer_id": "text",
+            "entry_type": "text",
+            "created_at": "timestamptz",
+        },
+        ddl="""
+        CREATE TABLE IF NOT EXISTS khata_transactions (
+            id TEXT PRIMARY KEY,
+            shop_id TEXT NOT NULL,
+            customer_id TEXT NOT NULL,
+            entry_type TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            data JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_khata_shop_created ON khata_transactions (shop_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_khata_shop_cust ON khata_transactions (shop_id, customer_id);
+        """,
+    ),
 }
 
 
@@ -726,6 +748,7 @@ class PostgresDatabase:
         self.customers: PostgresCollection
         self.campaigns: PostgresCollection
         self.reorder_drafts: PostgresCollection
+        self.khata_transactions: PostgresCollection
 
     async def connect(self) -> None:
         normalized_dsn, connect_kwargs = _normalize_postgres_dsn(self._raw_dsn)
@@ -754,6 +777,7 @@ class PostgresDatabase:
         self.customers = PostgresCollection(self._adapter, TABLE_SPECS["customers"])
         self.campaigns = PostgresCollection(self._adapter, TABLE_SPECS["campaigns"])
         self.reorder_drafts = PostgresCollection(self._adapter, TABLE_SPECS["reorder_drafts"])
+        self.khata_transactions = PostgresCollection(self._adapter, TABLE_SPECS["khata_transactions"])
         await self.ensure_schema()
 
     async def ensure_schema(self) -> None:

@@ -136,7 +136,8 @@ data class OrderCreateRequest(
     @SerializedName("gift_wrap_charge") val giftWrapCharge: Double = 0.0,
     @SerializedName("discount_amount") val discountAmount: Double = 0.0,
     @SerializedName("tax_percent") val taxPercent: Double? = null,
-    @SerializedName("payment_mode") val paymentMode: String = "CASH"
+    @SerializedName("payment_mode") val paymentMode: String = "CASH",
+    @SerializedName("paid_amount") val paidAmount: Double? = null
 )
 
 data class OrderItem(
@@ -159,6 +160,8 @@ data class Order(
     @SerializedName("discount_amount") val discountAmount: Double,
     @SerializedName("tax_amount") val taxAmount: Double,
     @SerializedName("total_amount") val totalAmount: Double,
+    @SerializedName("paid_amount") val paidAmount: Double = 0.0,
+    @SerializedName("due_amount") val dueAmount: Double = 0.0,
     @SerializedName("estimated_profit") val estimatedProfit: Double,
     @SerializedName("payment_mode") val paymentMode: String,
     val status: String,
@@ -241,7 +244,27 @@ data class CustomerSummary(
     @SerializedName("total_orders") val totalOrders: Int,
     @SerializedName("total_spent") val totalSpent: Double,
     @SerializedName("this_month_spent") val thisMonthSpent: Double,
+    @SerializedName("khata_balance") val khataBalance: Double = 0.0,
     @SerializedName("last_order_at") val lastOrderAt: String? = null
+)
+
+data class KhataEntryRequest(
+    val amount: Double,
+    @SerializedName("entry_type") val entryType: String = "PAYMENT",
+    @SerializedName("payment_mode") val paymentMode: String = "CASH",
+    val note: String = ""
+)
+
+data class KhataTransaction(
+    val id: String,
+    @SerializedName("customer_id") val customerId: String,
+    @SerializedName("invoice_number") val invoiceNumber: String = "",
+    @SerializedName("entry_type") val entryType: String,
+    val amount: Double,
+    @SerializedName("signed_delta") val signedDelta: Double,
+    @SerializedName("payment_mode") val paymentMode: String = "CASH",
+    val note: String = "",
+    @SerializedName("created_at") val createdAt: String
 )
 
 data class RecurringProduct(
@@ -262,7 +285,9 @@ data class MonthlySpend(
 data class CustomerInsights(
     val customer: CustomerSummary,
     @SerializedName("recurring_products") val recurringProducts: List<RecurringProduct>,
-    @SerializedName("monthly_buying") val monthlyBuying: List<MonthlySpend>
+    @SerializedName("monthly_buying") val monthlyBuying: List<MonthlySpend>,
+    @SerializedName("khata_balance") val khataBalance: Double = 0.0,
+    @SerializedName("khata_history") val khataHistory: List<KhataTransaction> = emptyList()
 )
 
 data class CampaignCreateRequest(

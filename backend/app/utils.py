@@ -134,6 +134,8 @@ def serialize_order(doc: dict[str, Any]) -> OrderOut:
         discount_amount=float(doc.get("discount_amount", 0.0)),
         tax_amount=float(doc.get("tax_amount", 0.0)),
         total_amount=float(doc["total_amount"]),
+        paid_amount=float(doc.get("paid_amount", doc["total_amount"])),
+        due_amount=float(doc.get("due_amount", 0.0)),
         estimated_profit=float(doc.get("estimated_profit", 0.0)),
         payment_mode=PaymentMode(doc.get("payment_mode", PaymentMode.CASH.value)),
         status=OrderStatus(doc.get("status", OrderStatus.COMPLETED.value)),

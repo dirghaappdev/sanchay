@@ -77,6 +77,14 @@ class VendorRepository(
     suspend fun loadCustomerInsights(customerId: String): CustomerInsights =
         api.getCustomerInsights(customerId)
 
+    suspend fun recordKhataEntry(
+        customerId: String,
+        amount: Double,
+        entryType: String,
+        paymentMode: String,
+        note: String
+    ): CustomerInsights = api.recordKhataEntry(customerId, KhataEntryRequest(amount, entryType, paymentMode, note))
+
     suspend fun loadNotifications(): List<Campaign> = api.getNotifications()
 
     suspend fun createNotification(title: String, message: String, promoCode: String): Campaign =

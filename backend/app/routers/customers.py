@@ -13,8 +13,12 @@ from app.models.schemas import (
     CustomerCreate,
     CustomerInsightsOut,
     CustomerOut,
+    KhataEntryCreate,
+    KhataEntryType,
+    KhataTransactionOut,
     MonthlySpendPoint,
     OrderStatus,
+    PaymentMode,
     RecurringProductOut,
 )
 from app.security import get_current_shop
@@ -82,7 +86,34 @@ def _order_matches_customer(order: dict[str, Any], customer: dict[str, Any]) -> 
     return bool(cust_name_lower and order_name_lower == cust_name_lower and cust_name_lower != "walk-in customer")
 
 
-def _build_customer_summary(customer: dict[str, Any], shop_orders: list[dict[str, Any]]) -> CustomerOut:
+def _serialize_khata_tx(doc: dict[str, Any]) -> KhataTransactionOut:
+    return KhataTransactionOut(
+        id=str(doc["_id"]),
+        shop_id=str(doc["shop_id"]),
+        customer_id=str(doc["customer_id"]),
+        order_id=str(doc["order_id"]) if doc.get("order_id") else None,
+        invoice_number=doc.get("invoice_number", ""),
+        entry_type=KhataEntryType(doc["entry_type"]),
+        amount=round(float(doc["amount"]), 2),
+        signed_delta=round(float(doc["signed_delta"]), 2),
+        payment_mode=PaymentMode(doc.get("payment_mode", PaymentMode.CASH.value)),
+        note=doc.get("note", ""),
+        created_at=doc["created_at"],
+    )
+
+
+def _compute_khata_balance(customer_id: str, khata_docs: list[dict[str, Any]]) -> float:
+    return round(
+        sum(float(tx.get("signed_delta", 0.0)) for tx in khata_docs if str(tx.get("customer_id")) == customer_id),
+        2,
+    )
+
+
+def _build_customer_summary(
+    customer: dict[str, Any],
+    shop_orders: list[dict[str, Any]],
+    khata_docs: list[dict[str, Any]] | None = None,
+) -> CustomerOut:
     this_month = utc_now().strftime("%Y-%m")
     matched = [
         o
@@ -101,8 +132,10 @@ def _build_customer_summary(customer: dict[str, Any], shop_orders: list[dict[str
         if last_order_at is None or created > last_order_at:
             last_order_at = created
 
+    cust_id = str(customer["_id"])
+    khata_balance = _compute_khata_balance(cust_id, khata_docs or [])
     return CustomerOut(
-        id=str(customer["_id"]),
+        id=cust_id,
         shop_id=str(customer["shop_id"]),
         name=customer["name"],
         phone=customer.get("phone", ""),
@@ -110,6 +143,7 @@ def _build_customer_summary(customer: dict[str, Any], shop_orders: list[dict[str
         total_orders=len(matched),
         total_spent=total_spent,
         this_month_spent=round(this_month_spent, 2),
+        khata_balance=khata_balance,
         last_order_at=last_order_at,
         created_at=customer["created_at"],
     )
@@ -124,14 +158,15 @@ async def list_customers(
     shop_id = str(shop["_id"])
     customers = await db.customers.find({"shop_id": shop_id}).sort("name", 1).to_list(length=1000)
     orders = await db.orders.find({"shop_id": shop_id, "status": OrderStatus.COMPLETED.value}).to_list(length=5000)
+    khata_docs = await db.khata_transactions.find({"shop_id": shop_id}).to_list(length=10000)
 
     term = (search or "").strip().lower()
     result = []
     for c in customers:
         if term and term not in c["name"].lower() and term not in c.get("phone", "").lower():
             continue
-        result.append(_build_customer_summary(c, orders))
-    result.sort(key=lambda row: (row.total_spent, row.total_orders), reverse=True)
+        result.append(_build_customer_summary(c, orders, khata_docs))
+    result.sort(key=lambda row: (row.khata_balance > 0, row.khata_balance, row.total_spent, row.total_orders), reverse=True)
     return result
 
 
@@ -167,7 +202,8 @@ async def create_or_update_customer(
             return_document=ReturnDocument.AFTER,
         )
         orders = await db.orders.find({"shop_id": shop_id, "status": OrderStatus.COMPLETED.value}).to_list(length=5000)
-        return _build_customer_summary(updated, orders)
+        khata_docs = await db.khata_transactions.find({"shop_id": shop_id, "customer_id": str(existing["_id"])}).to_list(length=1000)
+        return _build_customer_summary(updated, orders, khata_docs)
 
     doc = {
         "shop_id": shop_id,
@@ -260,11 +296,55 @@ async def get_customer_insights(
         for month_key, vals in sorted(monthly_stats.items(), reverse=True)
     ]
 
+    khata_docs = (
+        await db.khata_transactions.find({"shop_id": shop_id, "customer_id": customer_id})
+        .sort("created_at", -1)
+        .to_list(length=100)
+    )
+    khata_balance = _compute_khata_balance(customer_id, khata_docs)
+    khata_history = [_serialize_khata_tx(tx) for tx in khata_docs[:50]]
+
     return CustomerInsightsOut(
-        customer=_build_customer_summary(customer, matched),
+        customer=_build_customer_summary(customer, matched, khata_docs),
         recurring_products=recurring,
         monthly_buying=monthly,
+        khata_balance=khata_balance,
+        khata_history=khata_history,
     )
+
+
+@router.post("/customers/{customer_id}/khata", response_model=CustomerInsightsOut, status_code=status.HTTP_201_CREATED)
+async def record_khata_entry(
+    customer_id: str,
+    payload: KhataEntryCreate,
+    shop: dict[str, Any] = Depends(get_current_shop),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> CustomerInsightsOut:
+    shop_id = str(shop["_id"])
+    oid = parse_object_id(customer_id, "customer_id")
+    customer = await db.customers.find_one({"_id": oid, "shop_id": shop_id})
+    if not customer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+
+    amt = round(payload.amount, 2)
+    signed_delta = -amt if payload.entry_type == "PAYMENT" else amt
+    default_note = "Payment received (Jama)" if payload.entry_type == "PAYMENT" else "Manual Udhar added"
+
+    await db.khata_transactions.insert_one(
+        {
+            "shop_id": shop_id,
+            "customer_id": customer_id,
+            "order_id": None,
+            "invoice_number": "",
+            "entry_type": payload.entry_type,
+            "amount": amt,
+            "signed_delta": signed_delta,
+            "payment_mode": payload.payment_mode.value,
+            "note": payload.note.strip() or default_note,
+            "created_at": utc_now(),
+        }
+    )
+    return await get_customer_insights(customer_id=customer_id, shop=shop, db=db)
 
 
 @router.get("/notifications", response_model=list[CampaignOut])
