@@ -53,6 +53,7 @@ async def upsert_my_shop(
         "gift_wrap_fee": round(payload.gift_wrap_fee, 2),
         "invoice_prefix": payload.invoice_prefix.strip().upper() or "SNC",
         "theme_palette": payload.theme_palette.strip().lower() or "rose",
+        "shop_logo": payload.shop_logo.strip(),
         "updated_at": now,
     }
 

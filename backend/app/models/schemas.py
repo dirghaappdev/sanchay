@@ -95,6 +95,19 @@ class ShopUpsertRequest(BaseModel):
     gift_wrap_fee: float = Field(default=20.0, ge=0)
     invoice_prefix: str = Field(default="SNC", min_length=1, max_length=12)
     theme_palette: str = Field(default="rose", max_length=32)
+    shop_logo: str = Field(default="", max_length=650000)
+
+    @field_validator("shop_logo")
+    @classmethod
+    def validate_shop_logo(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        if cleaned.startswith(("https://", "http://")):
+            return cleaned
+        if re.match(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$", cleaned, re.IGNORECASE):
+            return cleaned
+        raise ValueError("Shop logo must be an image file upload or an HTTP/HTTPS image URL.")
 
     @field_validator("phone")
     @classmethod
@@ -128,6 +141,7 @@ class ShopOut(BaseModel):
     gift_wrap_fee: float
     invoice_prefix: str
     theme_palette: str = "rose"
+    shop_logo: str = ""
     created_at: datetime
     updated_at: datetime
 

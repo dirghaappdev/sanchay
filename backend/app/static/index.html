@@ -308,6 +308,7 @@
       showPassword: false,
       user: null,
       shop: null,
+      shopLogoDraft: null,
       editingShop: false,
       loading: false,
       activeTab: "home",
@@ -341,6 +342,43 @@
     function t() { return I18N[state.lang]; }
     function cur() { return (state.shop && state.shop.currency_symbol) || "₹"; }
     function wrapFeeVal() { return (state.shop && Number(state.shop.gift_wrap_fee)) || 20; }
+    function shopLogoSrc() {
+      const custom = state.shop && state.shop.shop_logo ? state.shop.shop_logo.trim() : "";
+      return custom || LOGO_URL;
+    }
+    function handleShopLogoFile(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showToast("Please choose an image file (PNG, JPG, or WEBP).", true);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 256;
+          let w = img.width || maxDim, h = img.height || maxDim;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          state.shopLogoDraft = canvas.toDataURL("image/jpeg", 0.85);
+          render();
+          showToast("Shop logo ready — click Save Shop & Continue");
+        };
+        img.onerror = () => showToast("Could not read selected image.", true);
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
     function escapeHtml(str) {
       return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
@@ -520,6 +558,7 @@
         return;
       }
       const existing = state.shop || {};
+      const nextLogo = state.shopLogoDraft !== null ? state.shopLogoDraft : (existing.shop_logo || "");
       const payload = {
         shop_name: shopName,
         owner_name: f.ownerName.value.trim() || state.user.full_name,
@@ -533,14 +572,17 @@
         currency_symbol: existing.currency_symbol || "₹",
         gift_wrap_fee: existing.gift_wrap_fee ?? 20,
         default_tax_percent: existing.default_tax_percent ?? 0,
-        theme_palette: state.palette
+        theme_palette: state.palette,
+        shop_logo: nextLogo
       };
       state.loading = true; render();
       try {
+        state.shop = await api("/api/shop", { method: "PUT", body: JSON.stringify(payload) });
+        state.shopLogoDraft = null;
         const cfg = getShopProfileConfig();
-      state.stockCategory = "All";
-      state.billCategory = "All";
-      if (!cfg.showGiftWrap) state.giftWrap = false;
+        state.stockCategory = "All";
+        state.billCategory = "All";
+        if (!cfg.showGiftWrap) state.giftWrap = false;
         state.editingShop = false;
         showToast(`Saved ${state.shop.shop_name}`);
         await refreshAll();
@@ -1099,21 +1141,40 @@
       const s = state.shop || {};
       const userId = state.user ? state.user.identifier : "";
       const defaultPhone = s.phone || (userId && !userId.includes("@") ? userId : "");
+      const previewLogo = state.shopLogoDraft !== null ? state.shopLogoDraft : (s.shop_logo || "");
       return `
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center" style="border-color: var(--v-border);">
-              <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-lg" />
+            <div class="w-10 h-10 rounded-xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center overflow-hidden" style="border-color: var(--v-border);">
+              <img src="${escapeHtml(previewLogo || LOGO_URL)}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo" class="w-full h-full object-cover rounded-lg" />
             </div>
             <div>
               <h1 class="text-lg font-bold leading-tight">${state.shop ? "Shop Settings" : "Setup Your Shop"}</h1>
               <p class="text-xs" style="color: var(--v-muted);">Enter your shop details and choose your app theme</p>
             </div>
           </div>
-          ${state.shop ? `<button onclick="state.editingShop=false; render();" class="text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Cancel</button>` : ""}
+          ${state.shop ? `<button onclick="state.shopLogoDraft=null; state.editingShop=false; render();" class="text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">Cancel</button>` : ""}
         </div>
         ${renderBanner()}
         <form onsubmit="saveShopSetup(event)" class="rounded-2xl p-4 border space-y-3 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
+          <div class="flex items-center justify-between gap-3 p-3 rounded-2xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-14 h-14 rounded-2xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center overflow-hidden" style="border-color: var(--v-border);">
+                <img src="${escapeHtml(previewLogo || LOGO_URL)}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo Preview" class="w-full h-full object-cover rounded-xl" />
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold">Shop Logo / Image (Optional)</div>
+                <div class="text-[11px] truncate" style="color: var(--v-muted);">${previewLogo ? "Custom shop logo selected" : "Using default Sanchay shop icon"}</div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1 shrink-0">
+              <label class="text-xs font-semibold px-3 py-1.5 rounded-xl cursor-pointer text-center" style="background: var(--v-primary); color: var(--v-primary-fg);">
+                Upload
+                <input type="file" accept="image/*" onchange="handleShopLogoFile(this)" class="hidden" />
+              </label>
+              ${previewLogo ? `<button type="button" onclick="state.shopLogoDraft=''; render();" class="text-[11px] font-semibold px-2 py-1 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">Use Default</button>` : ""}
+            </div>
+          </div>
           <div class="space-y-1">
             <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Name *</label>
             <input name="shopName" value="${escapeHtml(s.shop_name || "")}" placeholder="e.g. Sanchay Beauty & Gifts" minlength="2" required class="w-full text-sm px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
@@ -1563,8 +1624,8 @@
       shell.innerHTML = `
         <header class="shrink-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 border shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
           <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-xl bg-white p-0.5 border shadow-sm shrink-0 flex items-center justify-center" style="border-color: var(--v-border);">
-              <img src="${LOGO_URL}" alt="Sanchay" class="w-full h-full object-contain rounded-lg" />
+            <div class="w-10 h-10 rounded-xl bg-white p-0.5 border shadow-sm shrink-0 flex items-center justify-center overflow-hidden" style="border-color: var(--v-border);">
+              <img src="${escapeHtml(shopLogoSrc())}" onerror="this.src='${LOGO_URL}'" alt="${escapeHtml(state.shop.shop_name)}" class="w-full h-full object-cover rounded-lg" />
             </div>
             <div>
               <h1 class="text-sm font-bold leading-tight">${escapeHtml(state.shop.shop_name)}</h1>

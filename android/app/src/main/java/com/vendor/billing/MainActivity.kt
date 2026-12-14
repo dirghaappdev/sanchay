@@ -1,6 +1,8 @@
 package com.vendor.billing
 
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -194,6 +197,18 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val customLogoBitmap = remember(shop.shopLogo) {
+                            val raw = shop.shopLogo.trim()
+                            val idx = raw.indexOf("base64,")
+                            if (raw.startsWith("data:image/") && idx >= 0) {
+                                try {
+                                    val bytes = Base64.decode(raw.substring(idx + 7), Base64.DEFAULT)
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            } else null
+                        }
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
@@ -202,12 +217,21 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                                 .padding(3.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.sanchay_logo),
-                                contentDescription = "Sanchay",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (customLogoBitmap != null) {
+                                Image(
+                                    bitmap = customLogoBitmap.asImageBitmap(),
+                                    contentDescription = shop.shopName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(id = R.drawable.sanchay_logo),
+                                    contentDescription = "Sanchay",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                         Column {
                             Text(shop.shopName, style = MaterialTheme.typography.titleMedium)

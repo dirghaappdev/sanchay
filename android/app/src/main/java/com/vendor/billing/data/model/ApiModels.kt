@@ -36,7 +36,8 @@ data class ShopProfile(
     @SerializedName("default_tax_percent") val defaultTaxPercent: Double,
     @SerializedName("gift_wrap_fee") val giftWrapFee: Double,
     @SerializedName("invoice_prefix") val invoicePrefix: String,
-    @SerializedName("theme_palette") val themePalette: String = "rose"
+    @SerializedName("theme_palette") val themePalette: String = "rose",
+    @SerializedName("shop_logo") val shopLogo: String = ""
 )
 
 data class ShopUpsertRequest(
@@ -54,7 +55,8 @@ data class ShopUpsertRequest(
     @SerializedName("default_tax_percent") val defaultTaxPercent: Double = 0.0,
     @SerializedName("gift_wrap_fee") val giftWrapFee: Double = 20.0,
     @SerializedName("invoice_prefix") val invoicePrefix: String = "SNC",
-    @SerializedName("theme_palette") val themePalette: String = "rose"
+    @SerializedName("theme_palette") val themePalette: String = "rose",
+    @SerializedName("shop_logo") val shopLogo: String = ""
 )
 
 data class AuthResponse(

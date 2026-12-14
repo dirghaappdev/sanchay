@@ -187,6 +187,23 @@ class SanchayApiTests(unittest.TestCase):
         )
         self.assertEqual(good_shop.status_code, 200)
         self.assertEqual(good_shop.json()["theme_palette"], "emerald")
+        self.assertEqual(good_shop.json()["shop_logo"], "")
+
+        bad_logo = self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Glow Shop", "shop_logo": "javascript:alert(1)"},
+        )
+        self.assertEqual(bad_logo.status_code, 422)
+
+        good_logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        saved_logo = self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Glow Shop", "shop_logo": good_logo},
+        )
+        self.assertEqual(saved_logo.status_code, 200, saved_logo.text)
+        self.assertEqual(saved_logo.json()["shop_logo"], good_logo)
 
     def test_auth_shop_setup_and_multi_tenant_flow(self) -> None:
         # 1. Signup vendor 1

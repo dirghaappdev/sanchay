@@ -1,5 +1,12 @@
 package com.vendor.billing.ui.screens
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.vendor.billing.R
+import java.io.ByteArrayOutputStream
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.LocationOn
@@ -61,6 +71,34 @@ private fun normalizeShopPhone(raw: String): String? {
     return if (Regex("^\\d{10}$").matches(digits)) digits else null
 }
 
+private fun encodeLogoUriToDataUrl(context: Context, uri: Uri): String? {
+    return try {
+        val rawBitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
+        val maxDim = 256
+        val ratio = minOf(maxDim.toFloat() / rawBitmap.width.coerceAtLeast(1), maxDim.toFloat() / rawBitmap.height.coerceAtLeast(1), 1f)
+        val scaled = if (ratio < 1f) {
+            Bitmap.createScaledBitmap(rawBitmap, (rawBitmap.width * ratio).toInt().coerceAtLeast(1), (rawBitmap.height * ratio).toInt().coerceAtLeast(1), true)
+        } else rawBitmap
+        val out = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        "data:image/jpeg;base64,${Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)}"
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun decodeDataUrlBitmap(dataUrl: String): Bitmap? {
+    if (!dataUrl.startsWith("data:image/")) return null
+    val idx = dataUrl.indexOf("base64,")
+    if (idx < 0) return null
+    return try {
+        val bytes = Base64.decode(dataUrl.substring(idx + 7), Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    } catch (_: Exception) {
+        null
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShopSetupScreen(
@@ -77,6 +115,7 @@ fun ShopSetupScreen(
     onSaveShop: (ShopUpsertRequest) -> Unit
 ) {
     val vc = LocalVendorColors.current
+    val context = LocalContext.current
     val initialPhone = existingShop?.phone?.takeIf { it.isNotBlank() }
         ?: ownerIdentifier.takeIf { it.isNotBlank() && !it.contains("@") }
         ?: ""
@@ -89,7 +128,21 @@ fun ShopSetupScreen(
     var city by remember(existingShop) { mutableStateOf(existingShop?.city ?: "") }
     var upiId by remember(existingShop) { mutableStateOf(existingShop?.upiId ?: "") }
     var gstNumber by remember(existingShop) { mutableStateOf(existingShop?.gstNumber ?: "") }
+    var shopLogo by remember(existingShop) { mutableStateOf(existingShop?.shopLogo ?: "") }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val encoded = encodeLogoUriToDataUrl(context, uri)
+            if (encoded != null) {
+                shopLogo = encoded
+                localError = null
+            } else {
+                localError = "Could not load selected shop logo image."
+            }
+        }
+    }
+    val customBitmap = remember(shopLogo) { decodeDataUrlBitmap(shopLogo) }
 
     Column(
         modifier = Modifier
@@ -139,6 +192,60 @@ fun ShopSetupScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White)
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (customBitmap != null) {
+                                Image(
+                                    bitmap = customBitmap.asImageBitmap(),
+                                    contentDescription = "Shop Logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(id = R.drawable.sanchay_logo),
+                                    contentDescription = "Default Sanchay Icon",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        Column {
+                            Text("Shop Logo (Optional)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (customBitmap != null) "Custom shop logo active" else "Default Sanchay icon shown",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = vc.mutedText
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { logoPicker.launch("image/*") }) {
+                            Text("Upload")
+                        }
+                        if (shopLogo.isNotBlank()) {
+                            OutlinedButton(onClick = { shopLogo = "" }) {
+                                Text("Reset")
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = shopName,
                     onValueChange = { shopName = it; localError = null },
@@ -289,7 +396,8 @@ fun ShopSetupScreen(
                             defaultTaxPercent = existingShop?.defaultTaxPercent ?: 0.0,
                             giftWrapFee = existingShop?.giftWrapFee ?: 20.0,
                             invoicePrefix = existingShop?.invoicePrefix ?: "SNC",
-                            themePalette = currentPalette.id
+                            themePalette = currentPalette.id,
+                            shopLogo = shopLogo
                         )
                     )
                 },

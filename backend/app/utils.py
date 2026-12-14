@@ -73,6 +73,7 @@ def serialize_shop(doc: dict[str, Any]) -> ShopOut:
         gift_wrap_fee=float(doc.get("gift_wrap_fee", 20.0)),
         invoice_prefix=doc.get("invoice_prefix", "SNC"),
         theme_palette=doc.get("theme_palette", "rose"),
+        shop_logo=doc.get("shop_logo", ""),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"],
     )
