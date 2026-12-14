@@ -339,25 +339,53 @@ class _BackendAdapter:
 
 
 class _AsyncpgAdapter(_BackendAdapter):
-    def __init__(self, pool: Any, unique_exc: type[BaseException]):
+    def __init__(self, pool: Any, asyncpg_mod: Any):
         self._pool = pool
-        self._unique_exc = unique_exc
+        self._unique_exc = asyncpg_mod.UniqueViolationError
+        self._transient_excs = (
+            asyncpg_mod.ConnectionDoesNotExistError,
+            asyncpg_mod.ConnectionFailureError,
+            asyncpg_mod.InterfaceError,
+            OSError,
+        )
+
+    async def _run_retry(self, fn: Callable[[], Any]) -> Any:
+        for attempt in range(3):
+            try:
+                return await fn()
+            except self._transient_excs:
+                if attempt >= 2:
+                    raise
+                try:
+                    await self._pool.expire_connections()
+                except Exception:
+                    pass
+                await asyncio.sleep(0.3 * (attempt + 1))
 
     async def fetch_rows(self, sql: str, params: list[Any]) -> list[dict[str, Any]]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(sql, *params)
-        return [dict(r) for r in rows]
+        async def _op() -> list[dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(sql, *params)
+            return [dict(r) for r in rows]
+
+        return await self._run_retry(_op)
 
     async def fetch_val(self, sql: str, params: list[Any]) -> Any:
-        async with self._pool.acquire() as conn:
-            return await conn.fetchval(sql, *params)
+        async def _op() -> Any:
+            async with self._pool.acquire() as conn:
+                return await conn.fetchval(sql, *params)
+
+        return await self._run_retry(_op)
 
     async def execute(self, sql: str, params: list[Any]) -> None:
-        try:
-            async with self._pool.acquire() as conn:
-                await conn.execute(sql, *params)
-        except self._unique_exc as exc:
-            raise DuplicateKeyError(str(exc)) from exc
+        async def _op() -> None:
+            try:
+                async with self._pool.acquire() as conn:
+                    await conn.execute(sql, *params)
+            except self._unique_exc as exc:
+                raise DuplicateKeyError(str(exc)) from exc
+
+        await self._run_retry(_op)
 
     async def find_and_update_tx(
         self,
@@ -365,23 +393,29 @@ class _AsyncpgAdapter(_BackendAdapter):
         select_params: list[Any],
         build_update_fn: Callable[[dict[str, Any]], tuple[str, list[Any], dict[str, Any]]],
     ) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        async with self._pool.acquire() as conn:
-            async with conn.transaction():
-                row = await conn.fetchrow(select_sql, *select_params)
-                if not row:
-                    return None
-                before_raw = _decode_jsonb(row["data"])
-                before = copy.deepcopy(before_raw)
-                upd_sql, upd_params, after = build_update_fn(dict(row))
-                try:
-                    await conn.execute(upd_sql, *upd_params)
-                except self._unique_exc as exc:
-                    raise DuplicateKeyError(str(exc)) from exc
-                return before, after
+        async def _op() -> tuple[dict[str, Any], dict[str, Any]] | None:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    row = await conn.fetchrow(select_sql, *select_params)
+                    if not row:
+                        return None
+                    before_raw = _decode_jsonb(row["data"])
+                    before = copy.deepcopy(before_raw)
+                    upd_sql, upd_params, after = build_update_fn(dict(row))
+                    try:
+                        await conn.execute(upd_sql, *upd_params)
+                    except self._unique_exc as exc:
+                        raise DuplicateKeyError(str(exc)) from exc
+                    return before, after
+
+        return await self._run_retry(_op)
 
     async def execute_ddl(self, ddl: str) -> None:
-        async with self._pool.acquire() as conn:
-            await conn.execute(ddl)
+        async def _op() -> None:
+            async with self._pool.acquire() as conn:
+                await conn.execute(ddl)
+
+        await self._run_retry(_op)
 
     async def close(self) -> None:
         await self._pool.close()
@@ -698,13 +732,17 @@ class PostgresDatabase:
         try:
             import asyncpg
 
+            pool_kwargs = dict(connect_kwargs)
+            if "-pooler" in normalized_dsn:
+                pool_kwargs["statement_cache_size"] = 0
             pool = await asyncpg.create_pool(
                 dsn=normalized_dsn,
-                min_size=1,
+                min_size=0,
                 max_size=10,
-                **connect_kwargs,
+                max_inactive_connection_lifetime=60.0,
+                **pool_kwargs,
             )
-            self._adapter = _AsyncpgAdapter(pool, asyncpg.UniqueViolationError)
+            self._adapter = _AsyncpgAdapter(pool, asyncpg)
         except ImportError:
             self._adapter = _Pg8000Adapter(normalized_dsn, connect_kwargs)
 
