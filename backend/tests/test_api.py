@@ -497,6 +497,23 @@ class SanchayApiTests(unittest.TestCase):
         insights_after = self.client.get(f"/api/customers/{cid}/insights", headers=headers).json()
         self.assertEqual(insights_after["khata_balance"], -75.0)
 
+        # Record a CREDIT bill linked directly via customer_id -> bill no & amount added to customer's Khata
+        credit_by_id = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={
+                "customer_id": cid,
+                "items": [{"product_id": prod["id"], "quantity": 1}],
+                "payment_mode": "CREDIT",
+            },
+        )
+        self.assertEqual(credit_by_id.status_code, 201, credit_by_id.text)
+        credit_order = credit_by_id.json()
+        self.assertEqual(credit_order["due_amount"], 150.0)
+        insights_final = self.client.get(f"/api/customers/{cid}/insights", headers=headers).json()
+        self.assertEqual(insights_final["khata_balance"], 75.0)
+        self.assertEqual(insights_final["khata_history"][0]["invoice_number"], credit_order["invoice_number"])
+
     def test_sqlite_disk_persistence_survives_restart(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_file = str(Path(tmpdir) / "persist.db")

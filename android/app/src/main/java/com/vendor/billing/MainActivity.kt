@@ -320,6 +320,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 2 -> BillingScreen(
                     products = state.products,
                     orders = state.orders,
+                    customers = state.customers,
                     cartQuantities = state.cartQuantities,
                     giftWrapFeeDefault = shop.giftWrapFee,
                     shopProfile = shop,

@@ -1,5 +1,6 @@
 package com.vendor.billing.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,11 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.vendor.billing.data.model.CustomerSummary
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ShopProfile
@@ -48,19 +52,22 @@ import java.util.Locale
 fun BillingScreen(
     products: List<Product>,
     orders: List<Order>,
+    customers: List<CustomerSummary>,
     cartQuantities: Map<String, Int>,
     giftWrapFeeDefault: Double,
     shopProfile: ShopProfile,
     categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
     onQuantityChange: (productId: String, qty: Int) -> Unit,
-    onSubmitBill: (customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double, paidAmount: Double?) -> Unit,
+    onSubmitBill: (customerId: String?, customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double, paidAmount: Double?) -> Unit,
     onCancelOrder: (orderId: String) -> Unit
 ) {
     val vc = LocalVendorColors.current
     val context = LocalContext.current
     var showHistory by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
+    var selectedCustomerId by remember { mutableStateOf<String?>(null) }
+    var showCustomerPicker by remember { mutableStateOf(false) }
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
     var discountInput by remember { mutableStateOf("0") }
@@ -179,10 +186,80 @@ fun BillingScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val cur = shopProfile.currencySymbol.ifBlank { "₹" }
+                    val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
+                    val custQuery = customerName.trim()
+                    val matchingCustomers = remember(customers, custQuery) {
+                        if (custQuery.isEmpty()) customers
+                        else customers.filter {
+                            it.name.contains(custQuery, ignoreCase = true) || it.phone.contains(custQuery)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = selectedCustomer?.let { "${it.name} (Khata: $cur${String.format(Locale.US, "%.0f", it.khataBalance)})" }
+                                ?: "Customer",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if ((selectedCustomer?.khataBalance ?: 0.0) > 0) vc.danger else vc.mutedText
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (selectedCustomerId != null) {
+                                TextButton(onClick = {
+                                    selectedCustomerId = null
+                                    customerName = ""
+                                    customerPhone = ""
+                                    showCustomerPicker = false
+                                }) { Text("Clear", color = vc.danger) }
+                            }
+                            TextButton(onClick = { showCustomerPicker = !showCustomerPicker }) {
+                                Text(if (showCustomerPicker) "Hide List" else "Pick (${customers.size})")
+                            }
+                        }
+                    }
+                    if (showCustomerPicker || (selectedCustomerId == null && custQuery.isNotEmpty() && matchingCustomers.isNotEmpty())) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 140.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            matchingCustomers.forEach { cust ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedCustomerId = cust.id
+                                            customerName = cust.name
+                                            customerPhone = cust.phone
+                                            showCustomerPicker = false
+                                        }
+                                        .padding(vertical = 6.dp, horizontal = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("${cust.name}${if (cust.phone.isNotBlank()) " (${cust.phone})" else ""}", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        text = if (cust.khataBalance > 0) "Due $cur${String.format(Locale.US, "%.0f", cust.khataBalance)}" else "${cust.totalOrders} bills",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (cust.khataBalance > 0) vc.danger else vc.success
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = customerName,
-                            onValueChange = { customerName = it },
+                            onValueChange = {
+                                selectedCustomerId = null
+                                customerName = it
+                            },
                             placeholder = { Text(strings.customerOptional) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -210,23 +287,52 @@ fun BillingScreen(
                         )
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("CASH" to "CASH", "UPI" to "UPI", "CARD" to "CARD", "CREDIT" to "Udhar").forEach { (mode, label) ->
-                            FilterChip(
-                                selected = paymentMode == mode,
-                                onClick = {
-                                    paymentMode = mode
-                                    if (mode == "CREDIT" && paidInput.isBlank()) paidInput = "0"
-                                    else if (mode != "CREDIT" && paidInput == "0") paidInput = ""
-                                },
-                                label = { Text(label) }
-                            )
+                        FilterChip(
+                            selected = paymentMode != "CREDIT",
+                            onClick = {
+                                if (paymentMode == "CREDIT") paymentMode = "CASH"
+                                if (paidInput == "0") paidInput = ""
+                            },
+                            label = { Text("Receive Payment") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = paymentMode == "CREDIT",
+                            onClick = {
+                                paymentMode = "CREDIT"
+                                if (paidInput.isBlank()) paidInput = "0"
+                                if (selectedCustomerId == null && customers.isNotEmpty()) showCustomerPicker = true
+                            },
+                            label = { Text("Add to Khata") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (paymentMode != "CREDIT") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("CASH" to "CASH", "UPI" to "UPI", "CARD" to "CARD").forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = paymentMode == mode,
+                                    onClick = { paymentMode = mode },
+                                    label = { Text(label) }
+                                )
+                            }
                         }
+                    } else {
+                        Text(
+                            "Bill No. & Due amount will be added to this customer's Khata",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = vc.danger,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     val paidVal = paidInput.toDoubleOrNull()?.coerceIn(0.0, finalTotal)
                         ?: if (paymentMode == "CREDIT") 0.0 else finalTotal
@@ -256,7 +362,9 @@ fun BillingScreen(
                             onClick = {
                                 val parsedPaid = paidInput.toDoubleOrNull()?.coerceIn(0.0, finalTotal)
                                     ?: if (paymentMode == "CREDIT") 0.0 else null
-                                onSubmitBill(customerName, customerPhone, discount, paymentMode, giftWrapFee, parsedPaid)
+                                onSubmitBill(selectedCustomerId, customerName, customerPhone, discount, paymentMode, giftWrapFee, parsedPaid)
+                                selectedCustomerId = null
+                                showCustomerPicker = false
                                 customerName = ""
                                 customerPhone = ""
                                 discountInput = "0"

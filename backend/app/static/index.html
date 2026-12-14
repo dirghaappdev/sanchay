@@ -332,6 +332,8 @@
       billSearch: "",
       billCategory: "All",
       billHistoryMode: false,
+      selectedCustomerId: "",
+      showCustomerPicker: false,
       customerName: "",
       customerPhone: "",
       custSearch: "",
@@ -667,6 +669,24 @@
       render();
     }
 
+    function selectBillCustomer(custId) {
+      const c = state.customers.find(x => x.id === custId);
+      if (!c) return;
+      state.selectedCustomerId = c.id;
+      state.customerName = c.name;
+      state.customerPhone = c.phone || "";
+      state.showCustomerPicker = false;
+      render();
+    }
+
+    function clearBillCustomer() {
+      state.selectedCustomerId = "";
+      state.customerName = "";
+      state.customerPhone = "";
+      state.showCustomerPicker = false;
+      render();
+    }
+
     async function submitBill() {
       const items = Object.entries(state.cart).map(([product_id, quantity]) => ({ product_id, quantity }));
       if (items.length === 0) return;
@@ -690,13 +710,14 @@
 
       const expectedDue = paidAmount === null ? 0 : Math.max(0, finalTotal - paidAmount);
       const cleanName = state.customerName.trim();
-      const isWalkin = !phoneCheck.value && (!cleanName || cleanName.toLowerCase() === "walk-in customer");
+      const isWalkin = !state.selectedCustomerId && !phoneCheck.value && (!cleanName || cleanName.toLowerCase() === "walk-in customer");
       if (expectedDue > 0 && isWalkin) {
-        showToast("Enter customer name or 10-digit phone for Khata / Udhar bills.", true);
+        showToast("Please select a customer or enter customer name/phone to add bill to Khata.", true);
         return;
       }
 
       const payload = {
+        ...(state.selectedCustomerId ? { customer_id: state.selectedCustomerId } : {}),
         customer_name: cleanName || "Walk-in Customer",
         customer_phone: phoneCheck.value,
         items,
@@ -708,13 +729,15 @@
       try {
         const order = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
         state.cart = {};
+        state.selectedCustomerId = "";
+        state.showCustomerPicker = false;
         state.customerName = "";
         state.customerPhone = "";
         state.discount = "0";
         state.paidAmountDraft = "";
         state.giftWrap = false;
         state.billHistoryMode = true;
-        showToast(order.due_amount > 0 ? `Created ${order.invoice_number} (Due: ${cur()}${order.due_amount})` : `Created ${order.invoice_number} (${cur()}${order.total_amount})`);
+        showToast(order.due_amount > 0 ? `${order.invoice_number}: ${cur()}${order.due_amount} added to ${order.customer_name}'s Khata` : `Created ${order.invoice_number} (${cur()}${order.total_amount})`);
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
@@ -1626,16 +1649,55 @@
             }).join("")}
           </div>
           <div class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
-            <div class="grid grid-cols-12 gap-2">
-              <input type="text" value="${escapeHtml(state.customerName)}" oninput="state.customerName = this.value" placeholder="${L.customerOpt}" class="col-span-5 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-              <input type="tel" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = this.value" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-              <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            ${(() => {
+              const selectedCust = state.selectedCustomerId ? state.customers.find(c => c.id === state.selectedCustomerId) : null;
+              const custQuery = state.customerName.trim().toLowerCase();
+              const matchingCusts = state.customers.filter(c =>
+                !custQuery || c.name.toLowerCase().includes(custQuery) || (c.phone || "").includes(custQuery)
+              );
+              const showDropdown = state.showCustomerPicker || (!selectedCust && custQuery.length > 0 && matchingCusts.length > 0);
+              return `
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold" style="color: var(--v-muted);">Customer</span>
+                    <div class="flex items-center gap-1.5">
+                      ${selectedCust ? `<button type="button" onclick="clearBillCustomer()" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-danger);">Clear / Walk-in</button>` : ""}
+                      <button type="button" onclick="state.showCustomerPicker = !state.showCustomerPicker; render();" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${state.showCustomerPicker ? "Hide Customers" : `Select Customer (${state.customers.length})`}</button>
+                    </div>
+                  </div>
+                  ${selectedCust ? `
+                    <div class="flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-primary);">
+                      <span class="font-semibold">${escapeHtml(selectedCust.name)}${selectedCust.phone ? " (" + escapeHtml(selectedCust.phone) + ")" : ""}</span>
+                      <span class="font-bold tabular-nums" style="color: ${Number(selectedCust.khata_balance || 0) > 0 ? "var(--v-danger)" : "var(--v-success)"};">${Number(selectedCust.khata_balance || 0) > 0 ? `Existing Khata: ${cur()}${Number(selectedCust.khata_balance).toFixed(0)}` : "Khata: ₹0"}</span>
+                    </div>` : ""}
+                  <div class="grid grid-cols-12 gap-2">
+                    <input id="billCustNameInput" type="text" value="${escapeHtml(state.customerName)}" oninput="state.selectedCustomerId=''; state.customerName = this.value; render();" placeholder="Type or select customer..." class="col-span-5 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                    <input id="billCustPhoneInput" type="tel" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = this.value" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                    <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                  </div>
+                  ${showDropdown ? `
+                    <div class="max-h-36 overflow-y-auto rounded-xl border p-1.5 space-y-1" style="background: var(--v-subcard); border-color: var(--v-border);">
+                      ${matchingCusts.length === 0 ? `<div class="text-[11px] px-2 py-1" style="color: var(--v-muted);">No saved customer matches — creating new on bill.</div>` : matchingCusts.map(c => {
+                        const bal = Number(c.khata_balance || 0);
+                        return `
+                          <button type="button" onclick="selectBillCustomer('${c.id}')" class="w-full flex items-center justify-between text-left text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border);">
+                            <span><strong>${escapeHtml(c.name)}</strong>${c.phone ? ` <span style="color:var(--v-muted);">(${escapeHtml(c.phone)})</span>` : ""}</span>
+                            <span class="font-bold tabular-nums" style="color:${bal > 0 ? "var(--v-danger)" : "var(--v-success)"};">${bal > 0 ? `Khata: ${cur()}${bal.toFixed(0)}` : `${c.total_orders} bills`}</span>
+                          </button>`;
+                      }).join("")}
+                    </div>` : ""}
+                </div>`;
+            })()}
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="if(state.paymentMode==='CREDIT'){state.paymentMode='CASH';} state.paidAmountDraft=''; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.paymentMode !== "CREDIT" ? "background: var(--v-success); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Receive Payment</button>
+              <button type="button" onclick="state.paymentMode='CREDIT'; state.paidAmountDraft='0'; state.showCustomerPicker = !state.selectedCustomerId && state.customers.length > 0; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.paymentMode === "CREDIT" ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Add Bill to Khata</button>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               ${cfg.showGiftWrap ? `<button onclick="state.giftWrap = !state.giftWrap; render();" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.giftWrap ? "background: var(--v-secondary); color: #fff; border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${SVG.gift}<span>${L.giftWrap} (+${cur()}${wrapFeeVal()})</span></button>` : `<span></span>`}
-              <div class="flex flex-wrap gap-1">
-                ${[["CASH", "CASH"], ["UPI", "UPI"], ["CARD", "CARD"], ["CREDIT", "Udhar"]].map(([val, label]) => `<button onclick="state.paymentMode = '${val}'; if('${val}'==='CREDIT' && state.paidAmountDraft===''){state.paidAmountDraft='0';} else if('${val}'!=='CREDIT' && state.paidAmountDraft==='0'){state.paidAmountDraft='';} render();" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="${state.paymentMode === val ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${label}</button>`).join("")}
-              </div>
+              ${state.paymentMode !== "CREDIT" ? `
+                <div class="flex flex-wrap gap-1">
+                  ${["CASH", "UPI", "CARD"].map(mode => `<button onclick="state.paymentMode = '${mode}'; render();" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer" style="${state.paymentMode === mode ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">${mode}</button>`).join("")}
+                </div>` : `<span class="text-[11px] font-bold" style="color: var(--v-danger);">Bill No. &amp; Due will be added to Customer's Khata</span>`}
             </div>
             ${totalItems > 0 ? (() => {
               const paidNum = state.paidAmountDraft !== "" && !isNaN(parseFloat(state.paidAmountDraft))
@@ -1651,7 +1713,7 @@
                   <span class="font-bold tabular-nums" style="color: ${dueNum > 0 ? "var(--v-danger)" : "var(--v-success)"};">${dueNum > 0 ? `Khata Due: ${cur()}${dueNum.toFixed(0)}` : "Fully Paid"}</span>
                 </div>`;
             })() : ""}
-            <button onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-40" style="background: var(--v-success); color: #fff;" ${totalItems === 0 ? "disabled" : ""}>${L.createBill} (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})</button>
+            <button onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-40" style="background: ${state.paymentMode === "CREDIT" ? "var(--v-danger)" : "var(--v-success)"}; color: #fff;" ${totalItems === 0 ? "disabled" : ""}>${state.paymentMode === "CREDIT" ? `Save Bill & Add to Khata (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})` : `Receive Payment & Create Bill (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})`}</button>
           </div>
         ` : `
           <div class="space-y-2.5">
@@ -1723,7 +1785,7 @@
                 ${khataHist.map(tx => `
                   <div class="flex items-center justify-between text-xs py-1.5 border-b last:border-b-0" style="border-color: var(--v-border);">
                     <div>
-                      <div class="font-semibold">${escapeHtml(tx.note || tx.entry_type)}</div>
+                      <div class="font-semibold">${tx.invoice_number ? `<span class="px-1.5 py-0.5 rounded bg-black/5 mr-1 font-bold">${escapeHtml(tx.invoice_number)}</span>` : ""}${escapeHtml(tx.note || tx.entry_type)}</div>
                       <div style="color: var(--v-muted);">${new Date(tx.created_at).toLocaleDateString()} • ${tx.payment_mode}</div>
                     </div>
                     <span class="font-bold tabular-nums" style="color: ${tx.signed_delta > 0 ? "var(--v-danger)" : "var(--v-success)"};">${tx.signed_delta > 0 ? "+" : "-"}${cur()}${Number(tx.amount).toFixed(0)}</span>

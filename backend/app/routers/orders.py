@@ -112,22 +112,36 @@ async def create_order(
 
     clean_cust_name = payload.customer_name.strip()
     clean_cust_phone = payload.customer_phone.strip()
-    is_walkin = (not clean_cust_phone) and (
-        not clean_cust_name or clean_cust_name.lower() == "walk-in customer"
-    )
-    if due_amount > 0 and is_walkin:
-        await _rollback_deductions(db, shop_id, deducted_records)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please enter customer name or 10-digit mobile number for Khata / Udhar bills.",
-        )
+    customer_id: str | None = None
 
-    customer_id = await upsert_customer_from_order(
-        db=db,
-        shop_id=shop_id,
-        customer_name=payload.customer_name,
-        customer_phone=payload.customer_phone,
-    )
+    if payload.customer_id:
+        cust_oid = parse_object_id(payload.customer_id, "customer_id")
+        selected_customer = await db.customers.find_one({"_id": cust_oid, "shop_id": shop_id})
+        if not selected_customer:
+            await _rollback_deductions(db, shop_id, deducted_records)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Selected customer was not found.",
+            )
+        customer_id = str(selected_customer["_id"])
+        clean_cust_name = clean_cust_name if (clean_cust_name and clean_cust_name.lower() != "walk-in customer") else selected_customer["name"]
+        clean_cust_phone = clean_cust_phone or selected_customer.get("phone", "")
+    else:
+        is_walkin = (not clean_cust_phone) and (
+            not clean_cust_name or clean_cust_name.lower() == "walk-in customer"
+        )
+        if due_amount > 0 and is_walkin:
+            await _rollback_deductions(db, shop_id, deducted_records)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please select a customer or enter name/phone for Khata / Udhar bills.",
+            )
+        customer_id = await upsert_customer_from_order(
+            db=db,
+            shop_id=shop_id,
+            customer_name=payload.customer_name,
+            customer_phone=payload.customer_phone,
+        )
 
     now = utc_now()
     order_doc = {
@@ -165,7 +179,7 @@ async def create_order(
                 "amount": due_amount,
                 "signed_delta": due_amount,
                 "payment_mode": payload.payment_mode.value,
-                "note": f"Udhar on Bill {order_doc['invoice_number']}",
+                "note": f"Bill {order_doc['invoice_number']} added to Khata (Bill Total {total_amount:.2f})",
                 "created_at": now,
             }
         )

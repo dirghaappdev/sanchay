@@ -388,8 +388,9 @@ fun CustomersScreen(
                     if (insights.khataHistory.isNotEmpty()) {
                         Text("Recent Khata Entries", fontWeight = FontWeight.Bold)
                         insights.khataHistory.take(5).forEach { tx ->
+                            val invTag = if (tx.invoiceNumber.isNotBlank()) "[${tx.invoiceNumber}] " else ""
                             Text(
-                                "• ${tx.note.ifBlank { tx.entryType }}: ${if (tx.signedDelta > 0) "+" else "-"}$cur${String.format(Locale.US, "%.0f", tx.amount)}",
+                                "• $invTag${tx.note.ifBlank { tx.entryType }}: ${if (tx.signedDelta > 0) "+" else "-"}$cur${String.format(Locale.US, "%.0f", tx.amount)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (tx.signedDelta > 0) vc.danger else vc.success
                             )

@@ -130,6 +130,7 @@ data class OrderItemRequest(
 )
 
 data class OrderCreateRequest(
+    @SerializedName("customer_id") val customerId: String? = null,
     @SerializedName("customer_name") val customerName: String = "Walk-in Customer",
     @SerializedName("customer_phone") val customerPhone: String = "",
     val items: List<OrderItemRequest>,

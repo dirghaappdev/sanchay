@@ -261,6 +261,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun submitBill(
+        customerId: String? = null,
         customerName: String,
         customerPhone: String = "",
         discount: Double,
@@ -281,6 +282,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
             runCatching {
                 repository.createOrder(
                     OrderCreateRequest(
+                        customerId = customerId,
                         customerName = customerName.ifBlank { "Walk-in Customer" },
                         customerPhone = customerPhone.trim(),
                         items = items,

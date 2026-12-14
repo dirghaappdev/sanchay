@@ -227,6 +227,7 @@ class OrderItemIn(BaseModel):
 
 
 class OrderCreate(BaseModel):
+    customer_id: Optional[str] = Field(default=None, max_length=64)
     customer_name: str = Field(default="Walk-in Customer", max_length=120)
     customer_phone: str = Field(default="", max_length=24)
     items: list[OrderItemIn] = Field(..., min_length=1)
