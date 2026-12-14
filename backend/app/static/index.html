@@ -80,6 +80,10 @@
       --v-text: #f0f9ff; --v-muted: #93b5cc; --v-primary: #22d3ee; --v-primary-fg: #083344;
       --v-secondary: #60a5fa; --v-hero: linear-gradient(135deg, #0e7490 0%, #1d4ed8 60%, #4338ca 100%);
     }
+    .app-viewport {
+      height: 100vh;
+      height: 100dvh;
+    }
   </style>
 </head>
 <body class="m-0 p-0 antialiased">
@@ -962,8 +966,8 @@
     }
 
     function renderBanner() {
-      if (state.errorMsg) return `<div class="text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-danger); color: #fff;">${escapeHtml(state.errorMsg)}</div>`;
-      if (state.toastMsg) return `<div class="text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-primary); color: var(--v-primary-fg);">${escapeHtml(state.toastMsg)}</div>`;
+      if (state.errorMsg) return `<div class="shrink-0 text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-danger); color: #fff;">${escapeHtml(state.errorMsg)}</div>`;
+      if (state.toastMsg) return `<div class="shrink-0 text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-primary); color: var(--v-primary-fg);">${escapeHtml(state.toastMsg)}</div>`;
       return "";
     }
 
@@ -1454,6 +1458,8 @@
         </section>`;
     }
 
+    let lastRenderedTab = null;
+
     function render() {
       const rootEl = document.getElementById("appRoot");
       rootEl.setAttribute("data-mode", state.darkMode ? "dark" : "light");
@@ -1461,22 +1467,33 @@
       const shell = document.getElementById("shell");
       const activeEl = document.activeElement, focusId = activeEl && activeEl.id ? activeEl.id : null;
       const selStart = focusId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
+      const prevMain = shell.querySelector("main");
+      const prevScrollTop = prevMain ? prevMain.scrollTop : 0;
 
       if (!state.token || !state.user) {
+        rootEl.className = "min-h-screen p-3 md:p-5 transition-colors";
+        shell.className = "max-w-md mx-auto space-y-3 transition-all";
+        lastRenderedTab = null;
         shell.innerHTML = renderAuthScreen();
         return;
       }
       if (!state.shop || state.editingShop) {
+        rootEl.className = "min-h-screen p-3 md:p-5 transition-colors";
+        shell.className = "max-w-md mx-auto space-y-3 transition-all";
+        lastRenderedTab = null;
         shell.innerHTML = renderShopSetupScreen();
         return;
       }
+
+      rootEl.className = "app-viewport overflow-hidden flex flex-col transition-colors";
+      shell.className = "w-full max-w-md mx-auto flex-1 min-h-0 flex flex-col px-3 pt-3 pb-2 md:px-5 md:pt-4 md:pb-3 gap-2.5 transition-all";
 
       const L = t();
       const tabContent = state.activeTab === "home" ? renderHome() : state.activeTab === "stock" ? renderStock() : state.activeTab === "bill" ? renderBill() : state.activeTab === "customers" ? renderCustomers() : renderReports();
       const navItems = [["home", SVG.home, L.tabHome], ["stock", SVG.box, L.tabStock], ["bill", SVG.receipt, L.tabBill], ["customers", SVG.users, L.tabCustomers], ["reports", SVG.chart, L.tabReports]];
 
       shell.innerHTML = `
-        <header class="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 border shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
+        <header class="shrink-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 border shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.store}</div>
             <div>
@@ -1497,13 +1514,19 @@
           </div>
         </header>
         ${renderBanner()}
-        <main class="space-y-3 pb-20">${tabContent}</main>
-        <nav class="sticky bottom-2 z-20 grid grid-cols-5 gap-1 rounded-2xl p-1.5 border shadow-lg" style="background: var(--v-card); border-color: var(--v-border);">
+        <main class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-0.5 pb-2">${tabContent}</main>
+        <nav class="shrink-0 z-30 grid grid-cols-5 gap-1 rounded-2xl p-1.5 border shadow-lg" style="background: var(--v-card); border-color: var(--v-border);">
           ${navItems.map(([key, icon, label]) => {
             const active = state.activeTab === key;
             return `<button onclick="state.activeTab='${key}'; render();" class="py-2 px-1 rounded-xl text-xs cursor-pointer flex flex-col items-center gap-1" style="background: ${active ? "var(--v-primary)" : "transparent"}; color: ${active ? "var(--v-primary-fg)" : "var(--v-muted)"}; font-weight: ${active ? "700" : "500"};">${icon}<span>${label}</span></button>`;
           }).join("")}
         </nav>`;
+
+      const nextMain = shell.querySelector("main");
+      if (nextMain && lastRenderedTab === state.activeTab) {
+        nextMain.scrollTop = prevScrollTop;
+      }
+      lastRenderedTab = state.activeTab;
 
       if (focusId) {
         const restored = document.getElementById(focusId);
