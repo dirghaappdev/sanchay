@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from app.config import settings
-from app.database import close_mongo_connection, connect_to_mongo
+from app.database import close_database_connection, connect_to_database
 from app.routers import analytics, auth, customers, orders, products, shop
 
 STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
@@ -14,15 +14,15 @@ STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await connect_to_mongo()
+    await connect_to_database()
     yield
-    await close_mongo_connection()
+    await close_database_connection()
 
 
 app = FastAPI(
     title=settings.app_name,
-    version="2.0.0",
-    description="Sanchay FastAPI + MongoDB backend with vendor auth, shop setup, billing, inventory & analytics",
+    version="2.1.0",
+    description="Sanchay FastAPI + PostgreSQL backend with vendor auth, shop setup, billing, inventory, customers & analytics",
     lifespan=lifespan,
 )
 

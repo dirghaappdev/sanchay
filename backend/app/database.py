@@ -5,6 +5,7 @@ from pymongo import ASCENDING, DESCENDING
 
 from app.config import settings
 from app.local_db import LocalSQLiteDatabase
+from app.postgres_db import PostgresDatabase
 
 
 class DatabaseManager:
@@ -15,8 +16,16 @@ class DatabaseManager:
 db_manager = DatabaseManager()
 
 
-async def connect_to_mongo() -> None:
-    if settings.storage_mode.lower() == "sqlite":
+async def connect_to_database() -> None:
+    mode = settings.storage_mode.lower()
+    if mode in {"postgres", "postgresql"}:
+        pg = PostgresDatabase(settings.effective_postgres_uri)
+        await pg.connect()
+        db_manager.client = None
+        db_manager.db = pg
+        return
+
+    if mode == "sqlite":
         db_manager.client = None
         db_manager.db = LocalSQLiteDatabase(settings.sqlite_db_path)
         return
@@ -26,13 +35,19 @@ async def connect_to_mongo() -> None:
     await ensure_indexes(db_manager.db)
 
 
-async def close_mongo_connection() -> None:
+async def close_database_connection() -> None:
     if db_manager.client is not None:
         db_manager.client.close()
         db_manager.client = None
+    elif isinstance(db_manager.db, PostgresDatabase):
+        await db_manager.db.close()
     elif isinstance(db_manager.db, LocalSQLiteDatabase):
         db_manager.db.close()
     db_manager.db = None
+
+
+connect_to_mongo = connect_to_database
+close_mongo_connection = close_database_connection
 
 
 async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:

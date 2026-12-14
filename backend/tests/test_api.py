@@ -13,6 +13,15 @@ from pymongo.errors import DuplicateKeyError
 from app.database import get_database
 from app.local_db import LocalSQLiteDatabase
 from app.main import app
+from app.postgres_db import (
+    TABLE_SPECS,
+    PostgresCollection,
+    _build_order_by,
+    _build_where,
+    _from_json_value,
+    _normalize_postgres_dsn,
+    _to_json_value,
+)
 
 
 class InsertResult:
@@ -423,6 +432,43 @@ class SanchayApiTests(unittest.TestCase):
             self.assertEqual(products[0]["name"], "Kajal")
             self.assertEqual(products[0]["stock_qty"], 15)
             db2.close()
+
+    def test_postgres_sql_compiler_dsn_and_json_helpers(self) -> None:
+        dsn, kw = _normalize_postgres_dsn("postgres://u:p@ep-abc.us-east-2.aws.neon.tech/sanchay?sslmode=require&channel_binding=require")
+        self.assertTrue(dsn.startswith("postgresql://"))
+        self.assertNotIn("channel_binding", dsn)
+        self.assertEqual(kw.get("ssl"), "require")
+
+        oid = ObjectId()
+        # Round-trip ObjectId + datetime JSONB conversion
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        encoded = _to_json_value({"_id": oid, "created_at": now, "nested": [{"_id": oid}]})
+        decoded = _from_json_value(encoded)
+        self.assertEqual(decoded["_id"], oid)
+        self.assertEqual(decoded["created_at"], now)
+        self.assertEqual(decoded["nested"][0]["_id"], oid)
+
+        # Verify SQL WHERE & ORDER BY compiler uses typed indexed columns safely
+        params: list[Any] = []
+        where_sql = _build_where(
+            TABLE_SPECS["products"],
+            {
+                "shop_id": "shop123",
+                "is_active": True,
+                "stock_qty": {"$gte": 2},
+                "$or": [{"name": {"$regex": "lip", "$options": "i"}}, {"sku": {"$regex": "lip", "$options": "i"}}],
+            },
+            params,
+        )
+        self.assertIn("shop_id = $1", where_sql)
+        self.assertIn("is_active = $2", where_sql)
+        self.assertIn("stock_qty >= $3", where_sql)
+        self.assertIn("name ~* $4", where_sql)
+        self.assertEqual(params, ["shop123", True, 2, "lip", "lip"])
+        self.assertEqual(_build_order_by(TABLE_SPECS["orders"], [("created_at", -1)]), " ORDER BY created_at DESC")
+        self.assertEqual(len(TABLE_SPECS), 8)
 
 
 if __name__ == "__main__":

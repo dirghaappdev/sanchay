@@ -108,6 +108,10 @@ class SQLiteCollection:
         )
         return [_from_json_value(json.loads(row[0])) for row in cur.fetchall()]
 
+    async def count_documents(self, query: dict[str, Any]) -> int:
+        async with self._lock:
+            return sum(1 for doc in self._load_all() if _matches(doc, query))
+
     async def insert_one(self, doc: dict[str, Any]) -> InsertResult:
         async with self._lock:
             existing_docs = self._load_all()
@@ -174,6 +178,9 @@ class LocalSQLiteDatabase:
         self.products = SQLiteCollection(self._conn, self._lock, "products", unique_key_tuples=(("shop_id", "sku"),))
         self.orders = SQLiteCollection(self._conn, self._lock, "orders", unique_key_tuples=(("shop_id", "invoice_number"),))
         self.stock_movements = SQLiteCollection(self._conn, self._lock, "stock_movements")
+        self.customers = SQLiteCollection(self._conn, self._lock, "customers")
+        self.campaigns = SQLiteCollection(self._conn, self._lock, "campaigns")
+        self.reorder_drafts = SQLiteCollection(self._conn, self._lock, "reorder_drafts", unique_key_tuples=(("shop_id",),))
 
     def close(self) -> None:
         self._conn.close()
