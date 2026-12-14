@@ -404,17 +404,20 @@
       const res = await fetch(`${base}${path}`, { ...options, headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (res.status === 401) {
-          state.token = "";
-          localStorage.removeItem("sanchay_token");
-          state.user = null;
-          state.shop = null;
-        }
         let msg = `Request failed (${res.status})`;
         if (typeof data.detail === "string") {
           msg = data.detail;
         } else if (Array.isArray(data.detail) && data.detail.length > 0) {
           msg = data.detail.map(e => String(e.msg || "").replace(/^Value error,\s*/i, "")).filter(Boolean).join(" • ") || msg;
+        }
+        if (res.status === 401) {
+          state.token = "";
+          localStorage.removeItem("sanchay_token");
+          state.user = null;
+          state.shop = null;
+          state.selectedCustomerInsights = null;
+          state.errorMsg = msg;
+          render();
         }
         throw new Error(msg);
       }
@@ -1147,7 +1150,10 @@
       }
     }
 
-    function logout() {
+    async function logout() {
+      if (state.token) {
+        await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+      }
       state.token = "";
       localStorage.removeItem("sanchay_token");
       state.user = null;
@@ -1156,6 +1162,10 @@
       state.orders = [];
       state.dashboard = null;
       state.stockMovements = [];
+      state.customers = [];
+      state.selectedCustomerInsights = null;
+      state.campaigns = [];
+      state.reorderItems = [];
       render();
     }
 
@@ -2023,6 +2033,19 @@
         }
       }
     }
+
+    async function verifyActiveSession() {
+      if (!state.token || state.showSplash) return;
+      try {
+        await api("/api/auth/me");
+      } catch (_) {}
+    }
+
+    window.addEventListener("focus", verifyActiveSession);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") verifyActiveSession();
+    });
+    setInterval(verifyActiveSession, 25000);
 
     restoreSession();
   </script>

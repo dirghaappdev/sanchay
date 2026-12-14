@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -22,10 +23,12 @@ async def signup(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ) -> AuthResponse:
     identifier = _normalize_identifier(payload.identifier)
+    session_id = uuid4().hex
     doc: dict[str, Any] = {
         "full_name": payload.full_name.strip(),
         "identifier": identifier,
         "password_hash": hash_password(payload.password),
+        "active_session_id": session_id,
         "created_at": utc_now(),
     }
     try:
@@ -37,7 +40,7 @@ async def signup(
         ) from exc
 
     doc["_id"] = res.inserted_id
-    token = create_access_token(user_id=str(res.inserted_id), identifier=identifier)
+    token = create_access_token(user_id=str(res.inserted_id), identifier=identifier, session_id=session_id)
     return AuthResponse(access_token=token, user=serialize_user(doc), shop=None)
 
 
@@ -54,13 +57,24 @@ async def login(
             detail="Invalid phone/email or password.",
         )
 
+    session_id = uuid4().hex
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"active_session_id": session_id}})
     shop = await db.shops.find_one({"owner_id": str(user["_id"])})
-    token = create_access_token(user_id=str(user["_id"]), identifier=identifier)
+    token = create_access_token(user_id=str(user["_id"]), identifier=identifier, session_id=session_id)
     return AuthResponse(
         access_token=token,
         user=serialize_user(user),
         shop=serialize_shop(shop) if shop else None,
     )
+
+
+@router.post("/logout")
+async def logout(
+    user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> dict[str, str]:
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"active_session_id": ""}})
+    return {"status": "logged_out"}
 
 
 @router.get("/me", response_model=AuthResponse)
@@ -69,7 +83,8 @@ async def get_me(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ) -> AuthResponse:
     shop = await db.shops.find_one({"owner_id": str(user["_id"])})
-    token = create_access_token(user_id=str(user["_id"]), identifier=user["identifier"])
+    session_id = user.get("active_session_id", "")
+    token = create_access_token(user_id=str(user["_id"]), identifier=user["identifier"], session_id=session_id)
     return AuthResponse(
         access_token=token,
         user=serialize_user(user),

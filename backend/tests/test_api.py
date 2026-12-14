@@ -250,6 +250,7 @@ class SanchayApiTests(unittest.TestCase):
         )
         self.assertEqual(login_resp.status_code, 200, login_resp.text)
         self.assertEqual(login_resp.json()["shop"]["shop_name"], "Sanchay Beauty & Gifts")
+        headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
 
         # 5. Add products
         r1 = self.client.post(
@@ -298,6 +299,33 @@ class SanchayApiTests(unittest.TestCase):
         self.client.put("/api/shop", headers=headers2, json={"shop_name": "Rahul Gifts"})
         list2 = self.client.get("/api/products", headers=headers2).json()
         self.assertEqual(len(list2), 0)
+
+    def test_single_active_session_enforcement(self) -> None:
+        s1 = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Single User", "identifier": "9988776655", "password": "Password1"},
+        )
+        self.assertEqual(s1.status_code, 201)
+        token1 = s1.json()["access_token"]
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token1}"}).status_code, 200)
+
+        # Second login with same credentials invalidates token1 immediately
+        s2 = self.client.post(
+            "/api/auth/login",
+            json={"identifier": "9988776655", "password": "Password1"},
+        )
+        self.assertEqual(s2.status_code, 200)
+        token2 = s2.json()["access_token"]
+        self.assertNotEqual(token1, token2)
+
+        old_check = self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token1}"})
+        self.assertEqual(old_check.status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token2}"}).status_code, 200)
+
+        # Manual logout also invalidates active session on the server
+        out = self.client.post("/api/auth/logout", headers={"Authorization": f"Bearer {token2}"})
+        self.assertEqual(out.status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token2}"}).status_code, 401)
 
     def test_reorder_customer_insights_and_offer_notifications(self) -> None:
         signup = self.client.post(

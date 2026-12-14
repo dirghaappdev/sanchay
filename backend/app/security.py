@@ -41,13 +41,19 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(_b64url_encode(dk), expected_b64)
 
 
-def create_access_token(user_id: str, identifier: str) -> str:
+def create_access_token(user_id: str, identifier: str, session_id: str) -> str:
     now = datetime.now(timezone.utc)
     exp = now + timedelta(hours=settings.jwt_expire_hours)
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
     payload = _b64url_encode(
         json.dumps(
-            {"sub": user_id, "identifier": identifier, "iat": int(now.timestamp()), "exp": int(exp.timestamp())},
+            {
+                "sub": user_id,
+                "identifier": identifier,
+                "sid": session_id,
+                "iat": int(now.timestamp()),
+                "exp": int(exp.timestamp()),
+            },
             separators=(",", ":"),
         ).encode("utf-8")
     )
@@ -84,11 +90,18 @@ async def get_current_user(
         )
     payload = decode_access_token(credentials.credentials)
     sub = payload.get("sub", "")
+    sid = payload.get("sid", "")
     if not ObjectId.is_valid(sub):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid user subject")
     user = await db.users.find_one({"_id": ObjectId(sub)})
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    active_sid = user.get("active_session_id", "")
+    if not active_sid or not sid or sid != active_sid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Logged out because this account was signed in on another device or session expired.",
+        )
     return user
 
 

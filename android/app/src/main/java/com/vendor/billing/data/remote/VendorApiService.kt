@@ -43,6 +43,9 @@ interface VendorApiService {
     @GET("api/auth/me")
     suspend fun me(): AuthResponse
 
+    @POST("api/auth/logout")
+    suspend fun logout(): Map<String, String>
+
     @GET("api/shop")
     suspend fun getShop(): ShopProfile
 

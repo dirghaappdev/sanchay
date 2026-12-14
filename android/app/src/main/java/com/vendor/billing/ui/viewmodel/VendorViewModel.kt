@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class VendorUiState(
     val isLoading: Boolean = false,
@@ -159,6 +160,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun logout() {
+        viewModelScope.launch { repository.logout() }
         TokenStore.saveToken(getApplication(), null)
         _uiState.update {
             VendorUiState(
@@ -166,6 +168,23 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                 isDarkTheme = it.isDarkTheme,
                 language = it.language
             )
+        }
+    }
+
+    private fun handleSessionOrError(err: Throwable, fallback: String) {
+        if (err is HttpException && err.code() == 401) {
+            TokenStore.saveToken(getApplication(), null)
+            _uiState.update {
+                VendorUiState(
+                    isCheckingSession = false,
+                    isDarkTheme = it.isDarkTheme,
+                    palette = it.palette,
+                    language = it.language,
+                    errorMessage = "Logged out: signed in on another device or session expired."
+                )
+            }
+        } else {
+            _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: fallback) }
         }
     }
 
@@ -195,9 +214,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }.onFailure { err ->
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = err.message ?: "Request failed")
-                }
+                handleSessionOrError(err, "Request failed")
             }
         }
     }

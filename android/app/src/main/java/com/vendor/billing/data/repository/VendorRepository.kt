@@ -35,6 +35,10 @@ class VendorRepository(
 
     suspend fun restoreSession(): AuthResponse = api.me()
 
+    suspend fun logout() {
+        runCatching { api.logout() }
+    }
+
     suspend fun saveShop(request: ShopUpsertRequest): ShopProfile = api.upsertShop(request)
 
     suspend fun loadProducts(search: String? = null): List<Product> =
