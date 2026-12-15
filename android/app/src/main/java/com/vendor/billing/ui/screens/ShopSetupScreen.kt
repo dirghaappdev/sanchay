@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -264,9 +266,13 @@ fun ShopSetupScreen(
                 )
                 OutlinedTextField(
                     value = phone,
-                    onValueChange = { phone = it; localError = null },
+                    onValueChange = { next ->
+                        phone = next.filter(Char::isDigit).take(10)
+                        localError = null
+                    },
                     label = { Text("Shop Phone Number (10 digits)") },
                     leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

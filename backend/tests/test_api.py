@@ -148,6 +148,9 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("renderSplashScreen", web.text)
         self.assertIn("toggleAuthPinVisibility", web.text)
         self.assertIn("authFieldErrors", web.text)
+        self.assertIn("handlePinBoxInput", web.text)
+        self.assertIn("stockCatBar", web.text)
+        self.assertIn("enforceTenDigits", web.text)
 
         logo = self.client.get("/sanchay-logo.jpg")
         self.assertEqual(logo.status_code, 200)
@@ -157,6 +160,18 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(favicon.status_code, 200)
 
     def test_phone_password_and_theme_validation(self) -> None:
+        bad_email_signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Priya", "identifier": "priya@sanchay.in", "password": "123456"},
+        )
+        self.assertEqual(bad_email_signup.status_code, 422)
+
+        bad_email_login = self.client.post(
+            "/api/auth/login",
+            json={"identifier": "priya@sanchay.in", "password": "123456"},
+        )
+        self.assertEqual(bad_email_login.status_code, 422)
+
         bad_phone = self.client.post(
             "/api/auth/signup",
             json={"full_name": "Priya", "identifier": "12345", "password": "123456"},
@@ -307,7 +322,7 @@ class SanchayApiTests(unittest.TestCase):
         # 7. Second vendor isolation check
         signup2 = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Rahul", "identifier": "rahul@shop.in", "password": "654321"},
+            json={"full_name": "Rahul", "identifier": "9111222333", "password": "654321"},
         )
         headers2 = {"Authorization": f"Bearer {signup2.json()['access_token']}"}
         self.client.put("/api/shop", headers=headers2, json={"shop_name": "Rahul Gifts"})
@@ -344,7 +359,7 @@ class SanchayApiTests(unittest.TestCase):
     def test_reorder_customer_insights_and_offer_notifications(self) -> None:
         signup = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Meera", "identifier": "meera@sanchay.in", "password": "135790"},
+            json={"full_name": "Meera", "identifier": "9222333444", "password": "135790"},
         )
         self.assertEqual(signup.status_code, 201, signup.text)
         headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
@@ -477,7 +492,7 @@ class SanchayApiTests(unittest.TestCase):
     def test_khata_credit_partial_payments_and_reversals(self) -> None:
         signup = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Kiran", "identifier": "kiran@sanchay.in", "password": "456789"},
+            json={"full_name": "Kiran", "identifier": "9333444555", "password": "456789"},
         )
         headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
         self.client.put("/api/shop", headers=headers, json={"shop_name": "Kiran Store"})
@@ -563,7 +578,7 @@ class SanchayApiTests(unittest.TestCase):
             app.dependency_overrides[get_database] = lambda: db1
             signup = self.client.post(
                 "/api/auth/signup",
-                json={"full_name": "Asha", "identifier": "asha@sanchay.in", "password": "987654"},
+                json={"full_name": "Asha", "identifier": "9444555666", "password": "987654"},
             )
             self.assertEqual(signup.status_code, 201)
             headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}

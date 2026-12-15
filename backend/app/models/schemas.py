@@ -26,34 +26,31 @@ class OrderStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 PHONE_RE = re.compile(r"^\d{10}$")
 PIN_RE = re.compile(r"^\d{6}$")
 
 
-def _normalize_phone_or_email(value: str) -> str:
+def _normalize_contact_number(value: str) -> str:
     raw = value.strip()
-    if "@" in raw:
-        if not EMAIL_RE.match(raw):
-            raise ValueError("Enter a valid email address or 10-digit phone number.")
-        return raw.lower()
-    digits = re.sub(r"[\s\-()]+", "", raw)
-    if digits.startswith("+91") and len(digits) == 13:
-        digits = digits[3:]
+    if "@" in raw or not re.fullmatch(r"[\d\s\-()+]+", raw):
+        raise ValueError("Mobile number must be exactly 10 digits (numbers 0-9 only).")
+    digits = re.sub(r"\D", "", raw)
+    if digits.startswith("91") and len(digits) == 12 and raw.startswith("+91"):
+        digits = digits[2:]
     if not PHONE_RE.match(digits):
-        raise ValueError("Enter a valid 10-digit phone number or email address.")
+        raise ValueError("Mobile number must be exactly 10 digits.")
     return digits
 
 
 class SignupRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
-    identifier: str = Field(..., min_length=3, max_length=120, description="10-digit phone number or email")
+    identifier: str = Field(..., min_length=10, max_length=20, description="Compulsory 10-digit contact number")
     password: str = Field(..., min_length=6, max_length=6, description="Compulsory 6-digit numeric PIN")
 
     @field_validator("identifier")
     @classmethod
     def validate_identifier(cls, v: str) -> str:
-        return _normalize_phone_or_email(v)
+        return _normalize_contact_number(v)
 
     @field_validator("password")
     @classmethod
@@ -65,13 +62,13 @@ class SignupRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    identifier: str = Field(..., min_length=3, max_length=120)
+    identifier: str = Field(..., min_length=10, max_length=20, description="10-digit contact number")
     password: str = Field(..., min_length=6, max_length=6, description="Compulsory 6-digit numeric PIN")
 
     @field_validator("identifier")
     @classmethod
     def validate_login_identifier(cls, v: str) -> str:
-        return _normalize_phone_or_email(v)
+        return _normalize_contact_number(v)
 
     @field_validator("password")
     @classmethod

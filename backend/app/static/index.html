@@ -311,6 +311,7 @@
       authFullName: "",
       authIdentifier: "",
       authPin: "",
+      authPinDigits: ["", "", "", "", "", ""],
       authFieldErrors: {},
       user: null,
       shop: null,
@@ -429,21 +430,24 @@
     }
 
     function validatePhoneOrEmail(raw) {
-      const val = raw.trim();
-      if (val.includes("@")) {
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) ? { ok: true, value: val.toLowerCase() } : { ok: false, error: "Please enter a valid email address." };
+      const digits = String(raw || "").replace(/\D/g, "");
+      if (digits.length !== 10) {
+        return { ok: false, error: "Mobile number must be exactly 10 digits." };
       }
-      let digits = val.replace(/[\s\-()]+/g, "");
-      if (digits.startsWith("+91") && digits.length === 13) digits = digits.slice(3);
-      return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "Please enter a valid 10-digit phone number or email." };
+      return { ok: true, value: digits };
     }
 
     function validateMobileNumber(raw) {
-      const val = raw.trim();
+      const val = String(raw || "").trim();
       if (!val) return { ok: true, value: "" };
-      let digits = val.replace(/[\s\-()]+/g, "");
-      if (digits.startsWith("+91") && digits.length === 13) digits = digits.slice(3);
-      return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "Shop phone must be a valid 10-digit mobile number." };
+      const digits = val.replace(/\D/g, "");
+      return digits.length === 10 ? { ok: true, value: digits } : { ok: false, error: "Mobile number must be exactly 10 digits." };
+    }
+
+    function enforceTenDigits(inputEl) {
+      const clean = String(inputEl.value || "").replace(/\D/g, "").slice(0, 10);
+      if (inputEl.value !== clean) inputEl.value = clean;
+      return clean;
     }
 
     function validatePinRule(raw) {
@@ -458,8 +462,86 @@
       const form = document.getElementById("authForm");
       if (!form) return;
       if (form.fullName) state.authFullName = form.fullName.value;
-      if (form.identifier) state.authIdentifier = form.identifier.value;
-      if (form.password) state.authPin = form.password.value;
+      if (form.identifier) state.authIdentifier = String(form.identifier.value || "").replace(/\D/g, "").slice(0, 10);
+      const boxes = document.querySelectorAll(".auth-pin-box");
+      if (boxes.length === 6) {
+        state.authPinDigits = Array.from(boxes).map(b => String(b.value || "").replace(/\D/g, "").slice(0, 1));
+        state.authPin = state.authPinDigits.join("");
+      }
+    }
+
+    function handlePinBoxInput(idx, el) {
+      const clean = String(el.value || "").replace(/\D/g, "");
+      if (clean.length > 1) {
+        const chars = clean.slice(0, 6).split("");
+        chars.forEach((ch, offset) => {
+          if (idx + offset < 6) {
+            state.authPinDigits[idx + offset] = ch;
+            const target = document.getElementById("pinBox" + (idx + offset));
+            if (target) target.value = ch;
+          }
+        });
+        state.authPin = state.authPinDigits.join("");
+        clearAuthFieldError("pin", el);
+        const nextIdx = Math.min(5, idx + chars.length);
+        const nextEl = document.getElementById("pinBox" + nextIdx);
+        if (nextEl) nextEl.focus();
+        return;
+      }
+      const d = clean.slice(-1);
+      el.value = d;
+      state.authPinDigits[idx] = d;
+      state.authPin = state.authPinDigits.join("");
+      clearAuthFieldError("pin", el);
+      if (d && idx < 5) {
+        const nextEl = document.getElementById("pinBox" + (idx + 1));
+        if (nextEl) nextEl.focus();
+      }
+    }
+
+    function handlePinBoxKey(idx, ev, el) {
+      if (ev.key === "Backspace") {
+        if (el.value) {
+          el.value = "";
+          state.authPinDigits[idx] = "";
+          state.authPin = state.authPinDigits.join("");
+        } else if (idx > 0) {
+          ev.preventDefault();
+          const prevEl = document.getElementById("pinBox" + (idx - 1));
+          if (prevEl) {
+            prevEl.value = "";
+            state.authPinDigits[idx - 1] = "";
+            state.authPin = state.authPinDigits.join("");
+            prevEl.focus();
+          }
+        }
+        clearAuthFieldError("pin", el);
+      } else if (ev.key === "ArrowLeft" && idx > 0) {
+        ev.preventDefault();
+        const prevEl = document.getElementById("pinBox" + (idx - 1));
+        if (prevEl) prevEl.focus();
+      } else if (ev.key === "ArrowRight" && idx < 5) {
+        ev.preventDefault();
+        const nextEl = document.getElementById("pinBox" + (idx + 1));
+        if (nextEl) nextEl.focus();
+      }
+    }
+
+    function handlePinBoxPaste(ev) {
+      const text = (ev.clipboardData && ev.clipboardData.getData("text")) || "";
+      const digits = text.replace(/\D/g, "").slice(0, 6);
+      if (!digits) return;
+      ev.preventDefault();
+      for (let i = 0; i < 6; i++) {
+        const ch = digits[i] || "";
+        state.authPinDigits[i] = ch;
+        const box = document.getElementById("pinBox" + i);
+        if (box) box.value = ch;
+      }
+      state.authPin = state.authPinDigits.join("");
+      clearAuthFieldError("pin", document.getElementById("pinBox0"));
+      const target = document.getElementById("pinBox" + Math.min(5, Math.max(0, digits.length - 1)));
+      if (target) target.focus();
     }
 
     function toggleAuthPinVisibility() {
@@ -473,11 +555,14 @@
         delete state.authFieldErrors[field];
       }
       if (inputEl) {
-        const wrap = inputEl.closest(".auth-field-wrap");
-        if (wrap) wrap.style.borderColor = "var(--v-border)";
         const block = inputEl.closest(".auth-field-block");
-        const errNode = block ? block.querySelector(".auth-field-err") : null;
-        if (errNode) errNode.remove();
+        if (block) {
+          block.querySelectorAll(".auth-field-wrap, .auth-pin-box").forEach(el => {
+            el.style.borderColor = "var(--v-border)";
+          });
+          const errNode = block.querySelector(".auth-field-err");
+          if (errNode) errNode.remove();
+        }
       }
     }
 
@@ -575,6 +660,7 @@
         state.authFullName = "";
         state.authIdentifier = "";
         state.authPin = "";
+        state.authPinDigits = ["", "", "", "", "", ""];
         state.authFieldErrors = {};
         if (state.shop && state.shop.theme_palette) {
           state.palette = state.shop.theme_palette;
@@ -1223,7 +1309,7 @@
         <form onsubmit="saveNewCustomer(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold">Add Customer</h3><button type="button" onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button></div>
           <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Customer Name *</label><input name="custName" required placeholder="e.g. Sneha Patil" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
-          <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Mobile Number (10 digits)</label><input name="custPhone" type="tel" placeholder="e.g. 9876543210" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
+          <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Mobile Number (10 digits)</label><input name="custPhone" type="tel" inputmode="numeric" maxlength="10" oninput="enforceTenDigits(this)" placeholder="e.g. 9876543210" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
           <div class="space-y-1"><label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Notes (Optional)</label><input name="custNotes" placeholder="Preferences or notes" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" /></div>
           <button type="submit" class="w-full text-sm font-semibold py-2.5 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save Customer</button>
         </form>`;
@@ -1358,6 +1444,7 @@
     function renderAuthScreen() {
       const isSignup = state.authMode === "signup";
       const errs = state.authFieldErrors || {};
+      const digits = state.authPinDigits || ["", "", "", "", "", ""];
       return `
         <div class="w-full space-y-3.5 py-2">
           <div class="rounded-3xl p-5 text-white shadow-lg flex items-center gap-4" style="background: var(--v-hero);">
@@ -1386,21 +1473,37 @@
                 ${errs.fullName ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.fullName)}</p>` : ""}
               </div>` : ""}
             <div class="space-y-1 auth-field-block">
-              <label class="block text-xs font-semibold" style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">10-Digit Phone Number or Email *</label>
+              <label class="block text-xs font-semibold" style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">10-Digit Mobile Number *</label>
               <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.identifier ? "var(--v-danger)" : "var(--v-border)"};">
                 <span style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.user}</span>
-                <input id="authIdentifierInput" name="identifier" value="${escapeHtml(state.authIdentifier)}" oninput="state.authIdentifier = this.value; clearAuthFieldError('identifier', this);" placeholder="e.g. 9876543210 or name@email.com" class="w-full text-sm bg-transparent outline-none" />
+                <input id="authIdentifierInput" name="identifier" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(state.authIdentifier)}" oninput="state.authIdentifier = enforceTenDigits(this); clearAuthFieldError('identifier', this);" placeholder="Enter 10-digit mobile number" class="w-full text-sm bg-transparent outline-none tracking-wide" />
               </div>
-              ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : ""}
+              ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter 10 digits only (no country code or email).</p>`}
             </div>
-            <div class="space-y-1 auth-field-block">
-              <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
-              <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"};">
-                <span style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.lock}</span>
-                <input id="authPinInput" name="password" type="${state.showPassword ? "text" : "password"}" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${escapeHtml(state.authPin)}" oninput="state.authPin = this.value; clearAuthFieldError('pin', this);" placeholder="Enter 6-digit PIN (e.g. 123456)" class="w-full text-sm bg-transparent outline-none tracking-widest" />
-                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
+            <div class="space-y-1.5 auth-field-block">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
+                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer" style="color: var(--v-primary);">${state.showPassword ? SVG.eyeOff : SVG.eye}<span>${state.showPassword ? "Hide PIN" : "Show PIN"}</span></button>
               </div>
-              ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Compulsory 6-digit numeric PIN (digits 0-9 only).</p>`}
+              <div class="grid grid-cols-6 gap-2">
+                ${[0, 1, 2, 3, 4, 5].map(idx => `
+                  <input
+                    id="pinBox${idx}"
+                    data-pin-idx="${idx}"
+                    type="${state.showPassword ? "text" : "password"}"
+                    inputmode="numeric"
+                    maxlength="1"
+                    autocomplete="one-time-code"
+                    value="${escapeHtml(digits[idx] || "")}"
+                    oninput="handlePinBoxInput(${idx}, this)"
+                    onkeydown="handlePinBoxKey(${idx}, event, this)"
+                    onpaste="handlePinBoxPaste(event)"
+                    onfocus="this.select()"
+                    class="auth-pin-box w-full h-11 text-center text-base font-extrabold rounded-xl border outline-none"
+                    style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"}; color: var(--v-text);"
+                  />`).join("")}
+              </div>
+              ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter your compulsory 6-digit PIN.</p>`}
             </div>
             <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer shadow-sm" style="background: var(--v-primary); color: var(--v-primary-fg);">
               ${state.loading ? "Please wait..." : (isSignup ? "Sign Up & Setup Shop" : "Login to Shop")}
@@ -1473,7 +1576,7 @@
             </div>
             <div class="space-y-1">
               <label class="block text-xs font-semibold" style="color: var(--v-muted);">Shop Phone Number</label>
-              <input name="phone" type="tel" value="${escapeHtml(defaultPhone)}" placeholder="10-digit mobile number" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <input name="phone" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(defaultPhone)}" oninput="enforceTenDigits(this)" placeholder="10-digit mobile number" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
             </div>
           </div>
 
@@ -1642,9 +1745,12 @@
           <span style="color: var(--v-muted);">${SVG.search}</span>
           <input id="stockSearchInput" type="text" value="${escapeHtml(state.stockSearch)}" oninput="state.stockSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
         </div>
-        <div class="flex gap-1.5 overflow-x-auto pb-1">
-          ${cfg.categories.map(c => `<button onclick="state.stockCategory = '${escapeHtml(c)}'; state.stockLowOnly = false; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${!state.stockLowOnly && state.stockCategory === c ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`).join("")}
-          <button onclick="state.stockLowOnly = !state.stockLowOnly; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.stockLowOnly ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${L.lowStock} (${lowCount})</button>
+        <div id="stockCatBar" class="flex gap-1.5 overflow-x-auto pb-1">
+          ${cfg.categories.map(c => {
+            const active = !state.stockLowOnly && state.stockCategory === c;
+            return `<button ${active ? 'data-active-cat="1"' : ''} onclick="state.stockCategory = '${escapeHtml(c)}'; state.stockLowOnly = false; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${active ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`;
+          }).join("")}
+          <button ${state.stockLowOnly ? 'data-active-cat="1"' : ''} onclick="state.stockLowOnly = !state.stockLowOnly; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.stockLowOnly ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${L.lowStock} (${lowCount})</button>
         </div>
         <div class="space-y-2.5">
           ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">${L.noProducts}</div>` : filtered.map(p => {
@@ -1690,8 +1796,11 @@
             <span style="color: var(--v-muted);">${SVG.search}</span>
             <input id="billSearchInput" type="text" value="${escapeHtml(state.billSearch)}" oninput="state.billSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
           </div>
-          <div class="flex gap-1.5 overflow-x-auto pb-1">
-            ${cfg.categories.map(c => `<button onclick="state.billCategory = '${escapeHtml(c)}'; render();" class="shrink-0 text-xs font-semibold px-3 py-1 rounded-full border cursor-pointer" style="${state.billCategory === c ? "background: var(--v-secondary); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`).join("")}
+          <div id="billCatBar" class="flex gap-1.5 overflow-x-auto pb-1">
+            ${cfg.categories.map(c => {
+              const active = state.billCategory === c;
+              return `<button ${active ? 'data-active-cat="1"' : ''} onclick="state.billCategory = '${escapeHtml(c)}'; render();" class="shrink-0 text-xs font-semibold px-3 py-1 rounded-full border cursor-pointer" style="${active ? "background: var(--v-secondary); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`;
+            }).join("")}
           </div>
           <div class="space-y-2">
             ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">${L.noProducts}</div>` : filtered.map(p => {
@@ -1731,7 +1840,7 @@
                     </div>` : ""}
                   <div class="grid grid-cols-12 gap-2">
                     <input id="billCustNameInput" type="text" value="${escapeHtml(state.customerName)}" oninput="state.selectedCustomerId=''; state.customerName = this.value; render();" placeholder="Type or select customer..." class="col-span-5 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-                    <input id="billCustPhoneInput" type="tel" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = this.value" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                    <input id="billCustPhoneInput" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = enforceTenDigits(this)" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
                     <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
                   </div>
                   ${showDropdown ? `
@@ -2004,6 +2113,10 @@
       const selStart = focusId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
       const prevMain = shell.querySelector("main");
       const prevScrollTop = prevMain ? prevMain.scrollTop : 0;
+      const prevStockBar = document.getElementById("stockCatBar");
+      const prevStockCatScroll = prevStockBar ? prevStockBar.scrollLeft : 0;
+      const prevBillBar = document.getElementById("billCatBar");
+      const prevBillCatScroll = prevBillBar ? prevBillBar.scrollLeft : 0;
 
       if (state.showSplash) {
         rootEl.className = "min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
@@ -2069,6 +2182,22 @@
       const nextMain = shell.querySelector("main");
       if (nextMain && lastRenderedTab === state.activeTab) {
         nextMain.scrollTop = prevScrollTop;
+      }
+      function restoreHorizontalScroll(barId, prevLeft) {
+        const bar = document.getElementById(barId);
+        if (!bar) return;
+        bar.scrollLeft = prevLeft;
+        const activeBtn = bar.querySelector('[data-active-cat="1"]');
+        if (activeBtn) {
+          const left = activeBtn.offsetLeft;
+          const right = left + activeBtn.offsetWidth;
+          if (left < bar.scrollLeft) bar.scrollLeft = Math.max(0, left - 12);
+          else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth + 12;
+        }
+      }
+      if (lastRenderedTab === state.activeTab) {
+        restoreHorizontalScroll("stockCatBar", prevStockCatScroll);
+        restoreHorizontalScroll("billCatBar", prevBillCatScroll);
       }
       lastRenderedTab = state.activeTab;
 

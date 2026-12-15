@@ -2,6 +2,7 @@ package com.vendor.billing.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +24,14 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.vendor.billing.R
@@ -31,12 +41,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,10 +56,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.ui.theme.LocalVendorColors
 
@@ -63,11 +76,14 @@ fun AuthScreen(
     var isSignupMode by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
     var identifier by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
+    val pinDigits = remember { mutableStateListOf("", "", "", "", "", "") }
+    val pinFocusRequesters = remember { List(6) { FocusRequester() } }
     var showPin by remember { mutableStateOf(false) }
     var fullNameError by remember { mutableStateOf<String?>(null) }
     var identifierError by remember { mutableStateOf<String?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
+
+    fun combinedPin(): String = pinDigits.joinToString("")
 
     fun validateAuthFields(): Boolean {
         var valid = true
@@ -78,22 +94,14 @@ fun AuthScreen(
             fullNameError = null
         }
 
-        val rawId = identifier.trim()
-        val idValid = if (rawId.contains("@")) {
-            Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(rawId)
-        } else {
-            var d = rawId.replace(Regex("[\\s\\-()]+"), "")
-            if (d.startsWith("+91") && d.length == 13) d = d.drop(3)
-            Regex("^\\d{10}$").matches(d)
-        }
-        if (!idValid) {
-            identifierError = "Enter a valid 10-digit phone number or email."
+        if (!Regex("^\\d{10}$").matches(identifier.trim())) {
+            identifierError = "Mobile number must be exactly 10 digits."
             valid = false
         } else {
             identifierError = null
         }
 
-        if (!Regex("^\\d{6}$").matches(pin.trim())) {
+        if (!Regex("^\\d{6}$").matches(combinedPin())) {
             pinError = "PIN must be a compulsory 6-digit number (0-9)."
             valid = false
         } else {
@@ -207,44 +215,146 @@ fun AuthScreen(
 
                 OutlinedTextField(
                     value = identifier,
-                    onValueChange = { identifier = it; identifierError = null },
-                    label = { Text("10-Digit Phone Number or Email *") },
+                    onValueChange = { next ->
+                        identifier = next.filter(Char::isDigit).take(10)
+                        identifierError = null
+                    },
+                    label = { Text("10-Digit Mobile Number *") },
                     leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     isError = identifierError != null,
-                    supportingText = identifierError?.let { err -> { Text(err) } },
+                    supportingText = {
+                        Text(identifierError ?: "Enter 10-digit contact number only")
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { next ->
-                        if (next.length <= 6) {
-                            pin = next
-                            pinError = null
-                        }
-                    },
-                    label = { Text("6-Digit PIN *") },
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { showPin = !showPin }) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Icon(
-                                imageVector = if (showPin) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Toggle PIN visibility"
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = if (pinError != null) vc.danger else vc.mutedText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "6-Digit PIN *",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (pinError != null) vc.danger else MaterialTheme.colorScheme.onSurface
                             )
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
-                    isError = pinError != null,
-                    supportingText = {
-                        Text(pinError ?: "Compulsory 6-digit numeric PIN (0-9)")
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        TextButton(
+                            onClick = { showPin = !showPin },
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (showPin) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Toggle PIN visibility",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text(
+                                text = if (showPin) "Hide" else "Show",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pinDigits.forEachIndexed { idx, digit ->
+                            val boxBorderColor = when {
+                                pinError != null -> vc.danger
+                                digit.isNotEmpty() -> MaterialTheme.colorScheme.primary
+                                else -> vc.mutedText.copy(alpha = 0.45f)
+                            }
+                            BasicTextField(
+                                value = digit,
+                                onValueChange = { raw ->
+                                    pinError = null
+                                    val digits = raw.filter(Char::isDigit)
+                                    if (digits.length > 1) {
+                                        var pos = idx
+                                        for (ch in digits) {
+                                            if (pos >= 6) break
+                                            pinDigits[pos] = ch.toString()
+                                            pos++
+                                        }
+                                        val nextTarget = pos.coerceAtMost(5)
+                                        pinFocusRequesters[nextTarget].requestFocus()
+                                    } else {
+                                        pinDigits[idx] = digits.take(1)
+                                        if (digits.isNotEmpty() && idx < 5) {
+                                            pinFocusRequesters[idx + 1].requestFocus()
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
+                                textStyle = TextStyle(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                    textAlign = TextAlign.Center
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(1.5.dp, boxBorderColor, RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(pinFocusRequesters[idx])
+                                    .onPreviewKeyEvent { event ->
+                                        if (
+                                            event.type == KeyEventType.KeyDown &&
+                                            event.key == Key.Backspace &&
+                                            pinDigits[idx].isEmpty() &&
+                                            idx > 0
+                                        ) {
+                                            pinDigits[idx - 1] = ""
+                                            pinFocusRequesters[idx - 1].requestFocus()
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = pinError ?: "Compulsory 6-digit numeric PIN (0-9)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (pinError != null) vc.danger else vc.mutedText
+                    )
+                }
 
                 if (!errorMessage.isNullOrBlank()) {
                     Text(
@@ -259,9 +369,9 @@ fun AuthScreen(
                     onClick = {
                         if (!validateAuthFields()) return@Button
                         if (isSignupMode) {
-                            onSignup(fullName.trim(), identifier.trim(), pin.trim())
+                            onSignup(fullName.trim(), identifier.trim(), combinedPin())
                         } else {
-                            onLogin(identifier.trim(), pin.trim())
+                            onLogin(identifier.trim(), combinedPin())
                         }
                     },
                     enabled = !isLoading,
