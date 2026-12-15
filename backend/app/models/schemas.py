@@ -456,3 +456,20 @@ class CampaignOut(BaseModel):
     recipients_count: int
     recipients: list[CampaignRecipientOut]
     created_at: datetime
+
+
+class AssistantCommandRequest(BaseModel):
+    command: str = Field(..., min_length=1, max_length=600)
+
+
+class AssistantCommandOut(BaseModel):
+    intent: str
+    success: bool = True
+    reply: str
+    spoken_reply: str = ""
+    navigate_tab: Optional[str] = None
+    mutated: bool = False
+    order: Optional[OrderOut] = None
+    updated_product: Optional[ProductOut] = None
+    analytics: Optional[AnalyticsDashboardOut] = None
+    suggestions: list[str] = []

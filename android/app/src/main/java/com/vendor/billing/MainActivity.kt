@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
@@ -33,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import com.vendor.billing.ui.components.AiAssistantDialog
 import com.vendor.billing.ui.components.ShopThemedLoader
 import com.vendor.billing.ui.i18n.AppLanguage
 import com.vendor.billing.ui.i18n.stringsFor
@@ -96,6 +99,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     val strings = stringsFor(state.language)
     var selectedTab by remember { mutableIntStateOf(0) }
     var showLangMenu by remember { mutableStateOf(false) }
+    var showAiDialog by remember { mutableStateOf(false) }
     var showSplash by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -285,6 +289,13 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showAiDialog = true },
+                icon = { Icon(Icons.Rounded.Mic, contentDescription = "Sanchay AI Voice") },
+                text = { Text("Sanchay AI") }
+            )
+        },
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { index, (label, icon) ->
@@ -359,5 +370,26 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 )
             }
         }
+    }
+
+    if (showAiDialog) {
+        AiAssistantDialog(
+            shopName = shop.shopName,
+            languageCode = state.language.code,
+            isBusy = state.isAiBusy,
+            responses = state.aiHistory,
+            onSendCommand = { cmd ->
+                viewModel.executeAssistantCommand(cmd) { tab ->
+                    selectedTab = when (tab) {
+                        "stock" -> 1
+                        "bill" -> 2
+                        "customers" -> 3
+                        "reports" -> 4
+                        else -> 0
+                    }
+                }
+            },
+            onDismiss = { showAiDialog = false }
+        )
     }
 }

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 
 from app.config import settings
 from app.database import close_database_connection, connect_to_database
-from app.routers import analytics, auth, customers, orders, products, shop
+from app.routers import analytics, assistant, auth, customers, orders, products, shop
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_INDEX = STATIC_DIR / "index.html"
@@ -64,3 +64,4 @@ app.include_router(products.router)
 app.include_router(orders.router)
 app.include_router(analytics.router)
 app.include_router(customers.router)
+app.include_router(assistant.router)

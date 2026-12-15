@@ -49,7 +49,9 @@ data class VendorUiState(
     val searchQuery: String = "",
     val isDarkTheme: Boolean = false,
     val palette: AppPalette = AppPalette.ROSE,
-    val language: AppLanguage = AppLanguage.ENGLISH
+    val language: AppLanguage = AppLanguage.ENGLISH,
+    val isAiBusy: Boolean = false,
+    val aiHistory: List<com.vendor.billing.data.model.AssistantCommandResponse> = emptyList()
 )
 
 class VendorViewModel(application: Application) : AndroidViewModel(application) {
@@ -427,6 +429,32 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun executeAssistantCommand(
+        command: String,
+        onNavigateTab: (String) -> Unit = {}
+    ) {
+        val clean = command.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAiBusy = true, errorMessage = null) }
+            runCatching { repository.sendAssistantCommand(clean) }
+                .onSuccess { res ->
+                    _uiState.update {
+                        it.copy(
+                            isAiBusy = false,
+                            aiHistory = it.aiHistory + res,
+                            statusMessage = if (res.success && res.mutated) (res.spokenReply.ifBlank { res.reply }) else it.statusMessage
+                        )
+                    }
+                    if (res.mutated) refreshAll()
+                    res.navigateTab?.let(onNavigateTab)
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isAiBusy = false, errorMessage = err.message ?: "Assistant request failed") }
                 }
         }
     }

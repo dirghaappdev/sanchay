@@ -93,4 +93,7 @@ class VendorRepository(
 
     suspend fun createNotification(title: String, message: String, promoCode: String): Campaign =
         api.createNotification(CampaignCreateRequest(title, message, promoCode))
+
+    suspend fun sendAssistantCommand(command: String): com.vendor.billing.data.model.AssistantCommandResponse =
+        api.executeAssistantCommand(com.vendor.billing.data.model.AssistantCommandRequest(command))
 }

@@ -312,3 +312,20 @@ data class Campaign(
     val recipients: List<CampaignRecipient>,
     @SerializedName("created_at") val createdAt: String
 )
+
+data class AssistantCommandRequest(
+    val command: String
+)
+
+data class AssistantCommandResponse(
+    val intent: String,
+    val success: Boolean = true,
+    val reply: String,
+    @SerializedName("spoken_reply") val spokenReply: String = "",
+    @SerializedName("navigate_tab") val navigateTab: String? = null,
+    val mutated: Boolean = false,
+    val order: Order? = null,
+    @SerializedName("updated_product") val updatedProduct: Product? = null,
+    val analytics: AnalyticsDashboard? = null,
+    val suggestions: List<String> = emptyList()
+)

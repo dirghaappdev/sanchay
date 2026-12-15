@@ -156,6 +156,8 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("handleBillPaidInput", web.text)
         self.assertIn("toastHost", web.text)
         self.assertIn("savingBill", web.text)
+        self.assertIn("openAiAssistant", web.text)
+        self.assertIn("toggleAiVoice", web.text)
         self.assertNotIn("Loading live data from backend", web.text)
 
         logo = self.client.get("/sanchay-logo.jpg")
@@ -641,6 +643,96 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(params, ["shop123", True, 2, "lip", "lip"])
         self.assertEqual(_build_order_by(TABLE_SPECS["orders"], [("created_at", -1)]), " ORDER BY created_at DESC")
         self.assertEqual(len(TABLE_SPECS), 9)
+
+    def test_ai_voice_assistant_stock_billing_khata_and_analytics(self) -> None:
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Neha", "identifier": "9555666777", "password": "246810"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put("/api/shop", headers=headers, json={"shop_name": "Neha Beauty Hub", "invoice_prefix": "NBH"})
+
+        prod = self.client.post(
+            "/api/products",
+            headers=headers,
+            json={
+                "sku": "LIP-01",
+                "name": "Matte Lipstick",
+                "brand": "Lakme",
+                "cost_price": 180,
+                "selling_price": 300,
+                "stock_qty": 10,
+                "low_stock_threshold": 5,
+            },
+        ).json()
+
+        # 1. Restock via spoken/text instruction
+        restock = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Add 15 Matte Lipstick to stock"},
+        )
+        self.assertEqual(restock.status_code, 200, restock.text)
+        self.assertTrue(restock.json()["success"])
+        self.assertTrue(restock.json()["mutated"])
+        self.assertEqual(restock.json()["updated_product"]["stock_qty"], 25)
+
+        # 2. Reduce stock via instruction
+        reduce_resp = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Reduce 5 Matte Lipstick from stock"},
+        )
+        self.assertEqual(reduce_resp.status_code, 200)
+        self.assertEqual(reduce_resp.json()["updated_product"]["stock_qty"], 20)
+
+        # 3. Issue bill with customer & payment mode
+        bill_resp = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Create bill for 2 Matte Lipstick for Priya via UPI"},
+        )
+        self.assertEqual(bill_resp.status_code, 200, bill_resp.text)
+        b_data = bill_resp.json()
+        self.assertTrue(b_data["success"])
+        self.assertTrue(b_data["mutated"])
+        self.assertEqual(b_data["order"]["total_amount"], 600.0)
+        self.assertEqual(b_data["order"]["payment_mode"], "UPI")
+        self.assertEqual(b_data["order"]["customer_name"], "Priya")
+
+        # 4. Issue Khata credit bill and then record Khata payment via AI
+        khata_bill = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Issue bill for 1 Matte Lipstick for Priya khata"},
+        )
+        self.assertEqual(khata_bill.status_code, 200, khata_bill.text)
+        self.assertEqual(khata_bill.json()["order"]["due_amount"], 300.0)
+
+        khata_pay = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Priya paid 100 khata"},
+        )
+        self.assertEqual(khata_pay.status_code, 200, khata_pay.text)
+        self.assertTrue(khata_pay.json()["success"])
+        self.assertIn("200", khata_pay.json()["reply"])
+
+        # 5. Daily analytics command
+        ana = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Show today's daily analytics and top demanding product"},
+        )
+        self.assertEqual(ana.status_code, 200, ana.text)
+        a_data = ana.json()
+        self.assertTrue(a_data["success"])
+        self.assertEqual(a_data["navigate_tab"], "reports")
+        self.assertEqual(a_data["analytics"]["daily_summary"]["total_orders"], 2)
+        self.assertEqual(a_data["analytics"]["daily_summary"]["total_revenue"], 900.0)
+        self.assertEqual(a_data["analytics"]["top_demanding_products"][0]["product_name"], "Matte Lipstick")
+        self.assertEqual(prod["sku"], "LIP-01")
 
 
 if __name__ == "__main__":

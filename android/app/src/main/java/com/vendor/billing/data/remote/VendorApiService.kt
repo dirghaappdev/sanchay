@@ -2,6 +2,8 @@ package com.vendor.billing.data.remote
 
 import com.vendor.billing.BuildConfig
 import com.vendor.billing.data.model.AnalyticsDashboard
+import com.vendor.billing.data.model.AssistantCommandRequest
+import com.vendor.billing.data.model.AssistantCommandResponse
 import com.vendor.billing.data.model.AuthResponse
 import com.vendor.billing.data.model.Campaign
 import com.vendor.billing.data.model.CampaignCreateRequest
@@ -118,6 +120,9 @@ interface VendorApiService {
 
     @POST("api/notifications")
     suspend fun createNotification(@Body request: CampaignCreateRequest): Campaign
+
+    @POST("api/assistant/command")
+    suspend fun executeAssistantCommand(@Body request: AssistantCommandRequest): AssistantCommandResponse
 }
 
 object ApiClient {

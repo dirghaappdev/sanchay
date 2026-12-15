@@ -143,7 +143,9 @@
 <body class="m-0 p-0 antialiased">
   <div id="appRoot" data-mode="light" data-palette="rose" class="min-h-screen p-3 md:p-5 transition-colors" style="background: var(--v-bg); color: var(--v-text);">
     <div id="shell" class="max-w-md mx-auto space-y-3 transition-all"></div>
-    <div id="toastHost" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 flex justify-center"></div>
+    <div id="toastHost" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 flex justify-center"></div>
+    <div id="aiFabHost" class="fixed bottom-20 right-4 z-40"></div>
+    <div id="aiModalHost" class="hidden fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"></div>
     <div id="modalHost" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"></div>
   </div>
 
@@ -175,7 +177,10 @@
       bell: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>`,
       trash: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>`,
       printer: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>`,
-      sms: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`
+      sms: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`,
+      mic: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>`,
+      sparkles: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3zM5 19l.8 2 2 .8-2 .8L5 25l-.8-2.4-2-.8 2-.8L5 19z"/></svg>`,
+      volume: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>`
     };
 
     const PALETTES = [
@@ -395,7 +400,13 @@
       giftWrap: false,
       paymentMode: "CASH",
       paidAmountDraft: "",
-      savingBill: false
+      savingBill: false,
+      aiOpen: false,
+      aiBusy: false,
+      aiListening: false,
+      aiSpeakReplies: true,
+      aiDraft: "",
+      aiMessages: []
     };
 
     function t() { return I18N[state.lang]; }
@@ -1538,6 +1549,252 @@
       return "";
     }
 
+    let aiRecognition = null;
+
+    function speakAiText(text) {
+      if (!state.aiSpeakReplies || !("speechSynthesis" in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = state.lang === "hi" ? "hi-IN" : state.lang === "mr" ? "mr-IN" : "en-IN";
+        utter.rate = 1.03;
+        window.speechSynthesis.speak(utter);
+      } catch (_) {}
+    }
+
+    function openAiAssistant() {
+      state.aiOpen = true;
+      if (state.aiMessages.length === 0) {
+        const sampleProd = state.products && state.products[0] ? state.products[0].name : "Matte Lipstick";
+        state.aiMessages.push({
+          role: "bot",
+          success: true,
+          text: `Namaste! I'm Sanchay AI for ${(state.shop && state.shop.shop_name) || "your shop"}. Tap the Mic and speak—I can update stock, issue bills, check Khata, or show today's analytics.`,
+          suggestions: [
+            "Show today's daily analytics",
+            "Show low stock items",
+            `Add 15 ${sampleProd} to stock`,
+            `Create bill for 1 ${sampleProd}`
+          ]
+        });
+      }
+      renderAiAssistantModal();
+    }
+
+    function closeAiAssistant() {
+      if (aiRecognition && state.aiListening) {
+        try { aiRecognition.stop(); } catch (_) {}
+      }
+      state.aiListening = false;
+      state.aiOpen = false;
+      const host = document.getElementById("aiModalHost");
+      if (host) {
+        host.classList.add("hidden");
+        host.innerHTML = "";
+      }
+    }
+
+    function toggleAiVoice() {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) {
+        showToast("Voice mic requires Chrome, Edge, or Android browser. You can still type below!", true);
+        return;
+      }
+      if (state.aiListening && aiRecognition) {
+        try { aiRecognition.stop(); } catch (_) {}
+        state.aiListening = false;
+        renderAiAssistantModal();
+        return;
+      }
+      try {
+        aiRecognition = new Rec();
+        aiRecognition.lang = state.lang === "hi" ? "hi-IN" : state.lang === "mr" ? "mr-IN" : "en-IN";
+        aiRecognition.interimResults = true;
+        aiRecognition.maxAlternatives = 1;
+        state.aiListening = true;
+        state.aiDraft = "";
+        renderAiAssistantModal();
+
+        let finalTranscript = "";
+        aiRecognition.onresult = (ev) => {
+          let interim = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTranscript += tr + " ";
+            else interim += tr;
+          }
+          state.aiDraft = (finalTranscript + interim).trim();
+          const inp = document.getElementById("aiCommandInput");
+          if (inp) inp.value = state.aiDraft;
+        };
+        aiRecognition.onerror = () => {
+          state.aiListening = false;
+          renderAiAssistantModal();
+          showToast("Could not hear speech clearly — please try speaking again.", true);
+        };
+        aiRecognition.onend = () => {
+          state.aiListening = false;
+          const cmd = (finalTranscript || state.aiDraft || "").trim();
+          renderAiAssistantModal();
+          if (cmd) sendAiCommand(cmd);
+        };
+        aiRecognition.start();
+      } catch (_) {
+        state.aiListening = false;
+        renderAiAssistantModal();
+        showToast("Microphone permission was not granted.", true);
+      }
+    }
+
+    async function sendAiCommand(customText) {
+      const inp = document.getElementById("aiCommandInput");
+      const command = (customText !== undefined ? customText : (inp ? inp.value : state.aiDraft)).trim();
+      if (!command || state.aiBusy) return;
+      state.aiDraft = "";
+      if (inp) inp.value = "";
+      state.aiMessages.push({ role: "user", text: command });
+      state.aiBusy = true;
+      renderAiAssistantModal();
+      try {
+        const res = await api("/api/assistant/command", {
+          method: "POST",
+          body: JSON.stringify({ command })
+        });
+        state.aiMessages.push({
+          role: "bot",
+          success: res.success,
+          text: res.reply,
+          intent: res.intent,
+          navigate_tab: res.navigate_tab,
+          order: res.order,
+          analytics: res.analytics,
+          updated_product: res.updated_product,
+          suggestions: res.suggestions || []
+        });
+        if (res.mutated) {
+          await refreshAll();
+        }
+        if (res.navigate_tab) {
+          state.activeTab = res.navigate_tab;
+          render();
+        }
+        if (res.success) {
+          showToast(res.spoken_reply || res.reply);
+        }
+        speakAiText(res.spoken_reply || res.reply);
+      } catch (err) {
+        state.aiMessages.push({ role: "bot", success: false, text: err.message || "Assistant error." });
+      } finally {
+        state.aiBusy = false;
+        renderAiAssistantModal();
+      }
+    }
+
+    function renderFloatingAiFab() {
+      const fab = document.getElementById("aiFabHost");
+      if (!fab) return;
+      if (!state.token || !state.user || !state.shop || state.editingShop || state.showSplash) {
+        fab.innerHTML = "";
+        return;
+      }
+      fab.innerHTML = `
+        <button type="button" id="aiVoiceFabBtn" onclick="openAiAssistant()" title="Sanchay AI Voice & Chat Bot" class="inline-flex items-center gap-2 px-3.5 py-3 rounded-full text-xs font-extrabold text-white shadow-2xl cursor-pointer transition-transform active:scale-95 ring-4 ring-white/30" style="background: var(--v-hero);">
+          ${SVG.mic}
+          <span>Sanchay AI</span>
+        </button>`;
+    }
+
+    function renderAiAssistantModal() {
+      const host = document.getElementById("aiModalHost");
+      if (!host) return;
+      if (!state.aiOpen) {
+        host.classList.add("hidden");
+        return;
+      }
+      host.classList.remove("hidden");
+      host.innerHTML = `
+        <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border shadow-2xl flex flex-col max-h-[85dvh] overflow-hidden" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+          <div class="px-4 py-3.5 text-white flex items-center justify-between shrink-0" style="background: var(--v-hero);">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center">${SVG.sparkles}</div>
+              <div>
+                <div class="text-sm font-extrabold leading-tight">Sanchay AI Assistant</div>
+                <div class="text-[11px] opacity-90">Voice &amp; text shop automation</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="state.aiSpeakReplies = !state.aiSpeakReplies; renderAiAssistantModal();" title="Toggle Voice Replies" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
+                ${SVG.volume}<span>${state.aiSpeakReplies ? "Voice On" : "Muted"}</span>
+              </button>
+              <button type="button" onclick="closeAiAssistant()" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-xs font-bold cursor-pointer">Close</button>
+            </div>
+          </div>
+
+          <div id="aiChatScroll" class="flex-1 overflow-y-auto p-3.5 space-y-2.5" style="background: var(--v-subcard);">
+            ${state.aiMessages.map(m => m.role === "user" ? `
+              <div class="flex justify-end">
+                <div class="max-w-[82%] px-3.5 py-2 rounded-2xl rounded-tr-sm text-xs font-semibold text-white shadow-xs" style="background: var(--v-primary);">${escapeHtml(m.text)}</div>
+              </div>` : `
+              <div class="space-y-2">
+                <div class="max-w-[92%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm border text-xs leading-relaxed shadow-xs" style="background: var(--v-card); border-color: ${m.success ? "var(--v-border)" : "var(--v-danger)"}; color: var(--v-text);">
+                  <div class="font-medium">${escapeHtml(m.text)}</div>
+                  ${m.order ? `
+                    <div class="mt-2 p-2.5 rounded-xl border space-y-1.5" style="background: var(--v-subcard); border-color: var(--v-border);">
+                      <div class="flex items-center justify-between font-bold">
+                        <span>${escapeHtml(m.order.invoice_number)}</span>
+                        <span style="color: var(--v-success);">${cur()}${Number(m.order.total_amount).toFixed(0)}</span>
+                      </div>
+                      <div class="text-[11px]" style="color: var(--v-muted);">${escapeHtml(m.order.customer_name)} • ${m.order.payment_mode}</div>
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        <button type="button" onclick="printInvoicePDF('${m.order.id}', 'a4')" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">${SVG.printer}<span>A4 PDF</span></button>
+                        <button type="button" onclick="shareBillWhatsApp('${m.order.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>WhatsApp</span></button>
+                      </div>
+                    </div>` : ""}
+                  ${m.analytics ? `
+                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                      <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                        <div style="color: var(--v-muted);">Today's Sales</div>
+                        <div class="text-sm font-extrabold" style="color: var(--v-primary);">${cur()}${Number(m.analytics.daily_summary.total_revenue).toFixed(0)}</div>
+                      </div>
+                      <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                        <div style="color: var(--v-muted);">Est. Profit</div>
+                        <div class="text-sm font-extrabold" style="color: var(--v-success);">+${cur()}${Number(m.analytics.daily_summary.estimated_profit).toFixed(0)}</div>
+                      </div>
+                      <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                        <div style="color: var(--v-muted);">Bills / Units</div>
+                        <div class="font-bold">${m.analytics.daily_summary.total_orders} bills • ${m.analytics.daily_summary.total_units_sold} pcs</div>
+                      </div>
+                      <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                        <div style="color: var(--v-muted);">Low Stock</div>
+                        <div class="font-bold" style="color: ${m.analytics.daily_summary.low_stock_products_count > 0 ? "var(--v-danger)" : "var(--v-success)"};">${m.analytics.daily_summary.low_stock_products_count} items</div>
+                      </div>
+                    </div>` : ""}
+                  ${m.navigate_tab ? `
+                    <button type="button" onclick="state.activeTab='${m.navigate_tab}'; closeAiAssistant(); render();" class="mt-2 text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View ${m.navigate_tab.toUpperCase()} Screen →</button>` : ""}
+                </div>
+                ${(m.suggestions && m.suggestions.length) ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${m.suggestions.map(s => `<button type="button" onclick="sendAiCommand('${escapeHtml(s).replace(/'/g, "\\'")}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">${escapeHtml(s)}</button>`).join("")}
+                  </div>` : ""}
+              </div>`).join("")}
+            ${state.aiBusy ? `<div class="text-xs font-semibold px-3 py-2 rounded-xl border inline-flex items-center gap-2" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);"><span class="loader-dot"></span><span>Executing instruction...</span></div>` : ""}
+          </div>
+
+          <form onsubmit="event.preventDefault(); sendAiCommand();" class="p-3 border-t space-y-2 shrink-0" style="background: var(--v-card); border-color: var(--v-border);">
+            ${state.aiListening ? `<div class="text-xs font-bold px-3 py-1.5 rounded-xl text-white flex items-center justify-between animate-pulse" style="background: var(--v-danger);"><span>Listening... Speak stock, bill, or analytics command</span><span>Tap Mic to send</span></div>` : ""}
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="toggleAiVoice()" title="Speak Command" class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 cursor-pointer shadow-sm ${state.aiListening ? "animate-pulse" : ""}" style="background: ${state.aiListening ? "var(--v-danger)" : "var(--v-hero)"};">
+                ${SVG.mic}
+              </button>
+              <input id="aiCommandInput" type="text" value="${escapeHtml(state.aiDraft)}" oninput="state.aiDraft = this.value;" placeholder="Speak or type: Add 20 lipstick, Bill 2..." class="flex-1 text-xs px-3 py-3 rounded-2xl border outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+              <button type="submit" ${state.aiBusy ? "disabled" : ""} class="px-3.5 h-11 rounded-2xl text-xs font-bold text-white cursor-pointer shrink-0 disabled:opacity-50" style="background: var(--v-primary);">Go</button>
+            </div>
+          </form>
+        </div>`;
+      const scrollBox = document.getElementById("aiChatScroll");
+      if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
+    }
+
     function selectPalette(id) {
       state.palette = id;
       localStorage.setItem("sanchay_palette", id);
@@ -2352,6 +2609,8 @@
         shell.className = "w-full max-w-md mx-auto transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderSplashScreen();
+        renderFloatingAiFab();
+        renderFloatingToast();
         return;
       }
       if (!state.token || !state.user) {
@@ -2359,6 +2618,8 @@
         shell.className = "w-full max-w-md mx-auto my-auto space-y-3 transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderAuthScreen();
+        renderFloatingAiFab();
+        renderFloatingToast();
         return;
       }
       if (!state.shop || state.editingShop) {
@@ -2366,6 +2627,8 @@
         shell.className = "max-w-md mx-auto space-y-3 transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderShopSetupScreen();
+        renderFloatingAiFab();
+        renderFloatingToast();
         return;
       }
 
@@ -2440,6 +2703,7 @@
         }
       }
       renderFloatingToast();
+      renderFloatingAiFab();
     }
 
     async function verifyActiveSession() {
