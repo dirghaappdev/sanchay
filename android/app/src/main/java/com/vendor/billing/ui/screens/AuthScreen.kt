@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -236,47 +238,27 @@ fun AuthScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = if (pinError != null) vc.danger else vc.mutedText,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "6-Digit PIN *",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (pinError != null) vc.danger else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        TextButton(
-                            onClick = { showPin = !showPin },
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (showPin) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Toggle PIN visibility",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text(
-                                text = if (showPin) "Hide" else "Show",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = if (pinError != null) vc.danger else vc.mutedText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "6-Digit PIN *",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (pinError != null) vc.danger else MaterialTheme.colorScheme.onSurface
+                        )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         pinDigits.forEachIndexed { idx, digit ->
                             val boxBorderColor = when {
@@ -311,17 +293,17 @@ fun AuthScreen(
                                 textStyle = TextStyle(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                                     textAlign = TextAlign.Center
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { innerTextField ->
                                     Box(
                                         modifier = Modifier
-                                            .height(48.dp)
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(1.5.dp, boxBorderColor, RoundedCornerShape(10.dp))
+                                            .width(36.dp)
+                                            .height(40.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(1.5.dp, boxBorderColor, RoundedCornerShape(8.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -329,7 +311,7 @@ fun AuthScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .width(36.dp)
                                     .focusRequester(pinFocusRequesters[idx])
                                     .onPreviewKeyEvent { event ->
                                         if (
@@ -345,6 +327,23 @@ fun AuthScreen(
                                             false
                                         }
                                     }
+                            )
+                        }
+
+                        TextButton(
+                            onClick = { showPin = !showPin },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (showPin) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Toggle PIN visibility",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text(
+                                text = if (showPin) "Hide" else "Show PIN",
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }

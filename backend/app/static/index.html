@@ -1481,27 +1481,27 @@
               ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter 10 digits only (no country code or email).</p>`}
             </div>
             <div class="space-y-1.5 auth-field-block">
-              <div class="flex items-center justify-between">
-                <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
-                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer" style="color: var(--v-primary);">${state.showPassword ? SVG.eyeOff : SVG.eye}<span>${state.showPassword ? "Hide PIN" : "Show PIN"}</span></button>
-              </div>
-              <div class="grid grid-cols-6 gap-2">
-                ${[0, 1, 2, 3, 4, 5].map(idx => `
-                  <input
-                    id="pinBox${idx}"
-                    data-pin-idx="${idx}"
-                    type="${state.showPassword ? "text" : "password"}"
-                    inputmode="numeric"
-                    maxlength="1"
-                    autocomplete="one-time-code"
-                    value="${escapeHtml(digits[idx] || "")}"
-                    oninput="handlePinBoxInput(${idx}, this)"
-                    onkeydown="handlePinBoxKey(${idx}, event, this)"
-                    onpaste="handlePinBoxPaste(event)"
-                    onfocus="this.select()"
-                    class="auth-pin-box w-full h-11 text-center text-base font-extrabold rounded-xl border outline-none"
-                    style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"}; color: var(--v-text);"
-                  />`).join("")}
+              <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
+              <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1 sm:gap-1.5">
+                  ${[0, 1, 2, 3, 4, 5].map(idx => `
+                    <input
+                      id="pinBox${idx}"
+                      data-pin-idx="${idx}"
+                      type="${state.showPassword ? "text" : "password"}"
+                      inputmode="numeric"
+                      maxlength="1"
+                      autocomplete="one-time-code"
+                      value="${escapeHtml(digits[idx] || "")}"
+                      oninput="handlePinBoxInput(${idx}, this)"
+                      onkeydown="handlePinBoxKey(${idx}, event, this)"
+                      onpaste="handlePinBoxPaste(event)"
+                      onfocus="this.select()"
+                      class="auth-pin-box w-8 sm:w-9 h-9 text-center text-sm font-extrabold rounded-lg border outline-none"
+                      style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"}; color: var(--v-text);"
+                    />`).join("")}
+                </div>
+                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="inline-flex items-center justify-center gap-1 px-2.5 h-9 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${state.showPassword ? SVG.eyeOff : SVG.eye}<span>${state.showPassword ? "Hide PIN" : "Show PIN"}</span></button>
               </div>
               ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter your compulsory 6-digit PIN.</p>`}
             </div>
