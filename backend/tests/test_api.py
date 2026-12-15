@@ -153,6 +153,9 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("enforceTenDigits", web.text)
         self.assertIn("renderShopLoader", web.text)
         self.assertIn("shop-marquee-track", web.text)
+        self.assertIn("handleBillPaidInput", web.text)
+        self.assertIn("toastHost", web.text)
+        self.assertIn("savingBill", web.text)
         self.assertNotIn("Loading live data from backend", web.text)
 
         logo = self.client.get("/sanchay-logo.jpg")

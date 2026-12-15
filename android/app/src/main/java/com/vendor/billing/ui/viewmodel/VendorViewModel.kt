@@ -313,7 +313,11 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         cartQuantities = emptyMap(),
-                        statusMessage = "Created bill ${order.invoiceNumber}"
+                        statusMessage = if (order.dueAmount > 0) {
+                            "Bill added successfully! ${order.invoiceNumber} (${order.dueAmount} due on Khata)"
+                        } else {
+                            "Bill added successfully! (${order.invoiceNumber})"
+                        }
                     )
                 }
                 refreshAll()

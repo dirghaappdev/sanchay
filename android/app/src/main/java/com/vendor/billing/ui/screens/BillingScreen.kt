@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,6 +62,7 @@ fun BillingScreen(
     shopProfile: ShopProfile,
     categoryConfig: ShopCategoryConfig,
     strings: AppStrings,
+    isSaving: Boolean = false,
     onQuantityChange: (productId: String, qty: Int) -> Unit,
     onSubmitBill: (customerId: String?, customerName: String, customerPhone: String, discount: Double, paymentMode: String, giftWrapCharge: Double, paidAmount: Double?) -> Unit,
     onCancelOrder: (orderId: String) -> Unit
@@ -349,9 +352,14 @@ fun BillingScreen(
                     ) {
                         OutlinedTextField(
                             value = paidInput,
-                            onValueChange = { paidInput = it },
+                            onValueChange = { next ->
+                                val filtered = next.filter { it.isDigit() || it == '.' }
+                                val parts = filtered.split(".")
+                                paidInput = if (parts.size > 1) "${parts[0]}.${parts.drop(1).joinToString("")}" else filtered
+                            },
                             label = { Text("Paid Now") },
                             placeholder = { Text(String.format(Locale.US, "%.0f", paidVal)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -376,13 +384,21 @@ fun BillingScreen(
                                 paidInput = ""
                                 giftWrapEnabled = false
                             },
-                            enabled = totalItemsInCart > 0,
+                            enabled = totalItemsInCart > 0 && !isSaving,
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(
-                                text = String.format(Locale.US, "%d • %.0f", totalItemsInCart, finalTotal),
-                                fontWeight = FontWeight.Bold
-                            )
+                            if (isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else {
+                                Text(
+                                    text = String.format(Locale.US, "%d • %.0f", totalItemsInCart, finalTotal),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }

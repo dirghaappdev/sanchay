@@ -143,6 +143,7 @@
 <body class="m-0 p-0 antialiased">
   <div id="appRoot" data-mode="light" data-palette="rose" class="min-h-screen p-3 md:p-5 transition-colors" style="background: var(--v-bg); color: var(--v-text);">
     <div id="shell" class="max-w-md mx-auto space-y-3 transition-all"></div>
+    <div id="toastHost" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 flex justify-center"></div>
     <div id="modalHost" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"></div>
   </div>
 
@@ -393,7 +394,8 @@
       discount: "0",
       giftWrap: false,
       paymentMode: "CASH",
-      paidAmountDraft: ""
+      paidAmountDraft: "",
+      savingBill: false
     };
 
     function t() { return I18N[state.lang]; }
@@ -441,11 +443,37 @@
     }
 
     let toastTimer = null;
+    function renderFloatingToast() {
+      const host = document.getElementById("toastHost");
+      if (!host) return;
+      if (state.errorMsg && state.token && state.user && state.shop && !state.editingShop) {
+        host.innerHTML = `<div class="pointer-events-auto flex items-center gap-2 text-xs px-4 py-2.5 rounded-full font-bold shadow-xl border" style="background: var(--v-danger); color: #fff; border-color: rgba(255,255,255,0.2);"><span>!</span><span>${escapeHtml(state.errorMsg)}</span></div>`;
+        return;
+      }
+      if (state.toastMsg) {
+        host.innerHTML = `<div class="pointer-events-auto flex items-center gap-2 text-xs px-4 py-2.5 rounded-full font-bold shadow-xl border" style="background: var(--v-success); color: #fff; border-color: rgba(255,255,255,0.22);"><span>✓</span><span>${escapeHtml(state.toastMsg)}</span></div>`;
+        return;
+      }
+      host.innerHTML = "";
+    }
+
     function showToast(msg, isError = false) {
-      if (isError) state.errorMsg = msg; else state.toastMsg = msg;
+      if (isError) {
+        state.errorMsg = msg;
+        state.toastMsg = "";
+      } else {
+        state.toastMsg = msg;
+        state.errorMsg = "";
+      }
       render();
+      renderFloatingToast();
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { state.toastMsg = ""; state.errorMsg = ""; render(); }, 3800);
+      toastTimer = setTimeout(() => {
+        state.toastMsg = "";
+        state.errorMsg = "";
+        renderFloatingToast();
+        render();
+      }, 3800);
     }
 
     async function api(path, options = {}) {
@@ -868,7 +896,59 @@
       render();
     }
 
+    function sanitizeDecimalInput(el) {
+      const cleaned = String(el.value || "").replace(/[^0-9.]/g, "");
+      const parts = cleaned.split(".");
+      const normalized = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
+      if (el.value !== normalized) el.value = normalized;
+      return normalized;
+    }
+
+    function computeBillCheckoutPreview() {
+      const cfg = getShopProfileConfig();
+      const totalItems = Object.values(state.cart).reduce((a, b) => a + b, 0);
+      const subtotal = state.products.reduce((s, p) => s + (state.cart[p.id] || 0) * p.selling_price, 0);
+      const wrap = cfg.showGiftWrap && state.giftWrap && totalItems > 0 ? wrapFeeVal() : 0;
+      const discount = Math.min(subtotal + wrap, Math.max(0, parseFloat(state.discount) || 0));
+      const finalTotal = Math.max(0, subtotal + wrap - discount);
+      const parsedPaid = parseFloat(state.paidAmountDraft);
+      const paidNum = state.paidAmountDraft !== "" && !isNaN(parsedPaid)
+        ? Math.max(0, Math.min(finalTotal, parsedPaid))
+        : (state.paymentMode === "CREDIT" ? 0 : finalTotal);
+      const dueNum = Math.max(0, finalTotal - paidNum);
+      return { totalItems, subtotal, wrap, discount, finalTotal, paidNum, dueNum };
+    }
+
+    function updateBillCheckoutPreview() {
+      const L = t();
+      const info = computeBillCheckoutPreview();
+      const paidEl = document.getElementById("paidDraftInput");
+      if (paidEl) paidEl.placeholder = info.paidNum.toFixed(0);
+      const dueEl = document.getElementById("billKhataDueLabel");
+      if (dueEl) {
+        dueEl.textContent = info.dueNum > 0 ? `Khata Due: ${cur()}${info.dueNum.toFixed(0)}` : "Fully Paid";
+        dueEl.style.color = info.dueNum > 0 ? "var(--v-danger)" : "var(--v-success)";
+      }
+      const btnTextEl = document.getElementById("saveBillBtnText");
+      if (btnTextEl && !state.savingBill) {
+        btnTextEl.textContent = state.paymentMode === "CREDIT"
+          ? `Save Bill & Add to Khata (${info.totalItems} ${L.itemsWord} • ${cur()}${info.finalTotal.toFixed(0)})`
+          : `Receive Payment & Create Bill (${info.totalItems} ${L.itemsWord} • ${cur()}${info.finalTotal.toFixed(0)})`;
+      }
+    }
+
+    function handleBillPaidInput(el) {
+      state.paidAmountDraft = sanitizeDecimalInput(el);
+      updateBillCheckoutPreview();
+    }
+
+    function handleBillDiscountInput(el) {
+      state.discount = sanitizeDecimalInput(el);
+      updateBillCheckoutPreview();
+    }
+
     async function submitBill() {
+      if (state.savingBill) return;
       const items = Object.entries(state.cart).map(([product_id, quantity]) => ({ product_id, quantity }));
       if (items.length === 0) return;
       const phoneCheck = validateMobileNumber(state.customerPhone);
@@ -907,6 +987,8 @@
         payment_mode: state.paymentMode,
         ...(paidAmount !== null ? { paid_amount: paidAmount } : {})
       };
+      state.savingBill = true;
+      render();
       try {
         const order = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
         state.cart = {};
@@ -918,10 +1000,16 @@
         state.paidAmountDraft = "";
         state.giftWrap = false;
         state.billHistoryMode = true;
-        showToast(order.due_amount > 0 ? `${order.invoice_number}: ${cur()}${order.due_amount} added to ${order.customer_name}'s Khata` : `Created ${order.invoice_number} (${cur()}${order.total_amount})`);
+        const okMsg = order.due_amount > 0
+          ? `Bill added successfully! ${order.invoice_number} (${cur()}${order.due_amount} added to ${order.customer_name}'s Khata)`
+          : `Bill added successfully! (${order.invoice_number} • ${cur()}${order.total_amount})`;
         await refreshAll();
+        showToast(okMsg);
       } catch (err) {
         showToast(err.message, true);
+      } finally {
+        state.savingBill = false;
+        render();
       }
     }
 
@@ -1444,8 +1532,9 @@
     }
 
     function renderBanner() {
-      if (state.errorMsg) return `<div class="shrink-0 text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-danger); color: #fff;">${escapeHtml(state.errorMsg)}</div>`;
-      if (state.toastMsg) return `<div class="shrink-0 text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-primary); color: var(--v-primary-fg);">${escapeHtml(state.toastMsg)}</div>`;
+      if (state.errorMsg && (!state.token || !state.user || !state.shop || state.editingShop)) {
+        return `<div class="shrink-0 text-xs px-3.5 py-2.5 rounded-xl font-medium shadow" style="background: var(--v-danger); color: #fff;">${escapeHtml(state.errorMsg)}</div>`;
+      }
       return "";
     }
 
@@ -1979,7 +2068,7 @@
                   <div class="grid grid-cols-12 gap-2">
                     <input id="billCustNameInput" type="text" value="${escapeHtml(state.customerName)}" oninput="state.selectedCustomerId=''; state.customerName = this.value; render();" placeholder="Type or select customer..." class="col-span-5 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
                     <input id="billCustPhoneInput" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(state.customerPhone)}" oninput="state.customerPhone = enforceTenDigits(this)" placeholder="Phone (10 digits)" class="col-span-4 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-                    <input id="discountInput" type="number" min="0" value="${escapeHtml(state.discount)}" oninput="state.discount = this.value; render();" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                    <input id="discountInput" type="text" inputmode="decimal" dir="ltr" value="${escapeHtml(state.discount)}" oninput="handleBillDiscountInput(this)" placeholder="${L.discount}" class="col-span-3 text-xs px-3 py-2 rounded-xl border text-right" style="background: var(--v-subcard); border-color: var(--v-border);" />
                   </div>
                   ${showDropdown ? `
                     <div class="max-h-36 overflow-y-auto rounded-xl border p-1.5 space-y-1" style="background: var(--v-subcard); border-color: var(--v-border);">
@@ -2014,12 +2103,14 @@
                 <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
                   <div class="flex items-center gap-2">
                     <span class="font-semibold" style="color: var(--v-muted);">Paid Now:</span>
-                    <input id="paidDraftInput" type="number" min="0" max="${finalTotal}" step="0.01" value="${escapeHtml(state.paidAmountDraft)}" oninput="state.paidAmountDraft = this.value; render();" placeholder="${paidNum.toFixed(0)}" class="w-24 text-xs px-2 py-1 rounded-lg border font-bold text-right" style="background: var(--v-card); border-color: var(--v-border);" />
+                    <input id="paidDraftInput" type="text" inputmode="decimal" dir="ltr" value="${escapeHtml(state.paidAmountDraft)}" oninput="handleBillPaidInput(this)" onfocus="this.select()" placeholder="${paidNum.toFixed(0)}" class="w-24 text-xs px-2.5 py-1.5 rounded-lg border font-bold text-right outline-none" style="background: var(--v-card); border-color: var(--v-border);" />
                   </div>
-                  <span class="font-bold tabular-nums" style="color: ${dueNum > 0 ? "var(--v-danger)" : "var(--v-success)"};">${dueNum > 0 ? `Khata Due: ${cur()}${dueNum.toFixed(0)}` : "Fully Paid"}</span>
+                  <span id="billKhataDueLabel" class="font-bold tabular-nums" style="color: ${dueNum > 0 ? "var(--v-danger)" : "var(--v-success)"};">${dueNum > 0 ? `Khata Due: ${cur()}${dueNum.toFixed(0)}` : "Fully Paid"}</span>
                 </div>`;
             })() : ""}
-            <button onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-40" style="background: ${state.paymentMode === "CREDIT" ? "var(--v-danger)" : "var(--v-success)"}; color: #fff;" ${totalItems === 0 ? "disabled" : ""}>${state.paymentMode === "CREDIT" ? `Save Bill & Add to Khata (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})` : `Receive Payment & Create Bill (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})`}</button>
+            <button id="saveBillBtn" onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2" style="background: ${state.paymentMode === "CREDIT" ? "var(--v-danger)" : "var(--v-success)"}; color: #fff;" ${(totalItems === 0 || state.savingBill) ? "disabled" : ""}>
+              ${state.savingBill ? `<span class="animate-spin inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full"></span><span id="saveBillBtnText">${state.paymentMode === "CREDIT" ? "Adding Bill to Khata..." : "Saving Bill..."}</span>` : `<span id="saveBillBtnText">${state.paymentMode === "CREDIT" ? `Save Bill & Add to Khata (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})` : `Receive Payment & Create Bill (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})`}</span>`}
+            </button>
           </div>
         ` : `
           <div class="space-y-2.5">
@@ -2348,6 +2439,7 @@
           }
         }
       }
+      renderFloatingToast();
     }
 
     async function verifyActiveSession() {

@@ -333,6 +333,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     shopProfile = shop,
                     categoryConfig = categoryConfig,
                     strings = strings,
+                    isSaving = state.isLoading,
                     onQuantityChange = viewModel::setCartQuantity,
                     onSubmitBill = viewModel::submitBill,
                     onCancelOrder = viewModel::cancelOrder
