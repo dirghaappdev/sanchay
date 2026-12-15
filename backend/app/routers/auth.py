@@ -54,7 +54,7 @@ async def login(
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid phone/email or password.",
+            detail="Invalid phone/email or 6-digit PIN.",
         )
 
     session_id = uuid4().hex

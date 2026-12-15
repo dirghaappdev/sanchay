@@ -308,6 +308,10 @@
       showSplash: true,
       authMode: "login",
       showPassword: false,
+      authFullName: "",
+      authIdentifier: "",
+      authPin: "",
+      authFieldErrors: {},
       user: null,
       shop: null,
       shopLogoDraft: null,
@@ -442,11 +446,39 @@
       return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "Shop phone must be a valid 10-digit mobile number." };
     }
 
-    function validatePasswordRule(pw) {
-      if (pw.length < 6 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) {
-        return "Password must be at least 6 characters and contain both a letter and a number.";
+    function validatePinRule(raw) {
+      const val = String(raw || "").trim();
+      if (!/^\d{6}$/.test(val)) {
+        return "PIN must be a compulsory 6-digit number (0-9).";
       }
       return null;
+    }
+
+    function syncAuthDraftFromDom() {
+      const form = document.getElementById("authForm");
+      if (!form) return;
+      if (form.fullName) state.authFullName = form.fullName.value;
+      if (form.identifier) state.authIdentifier = form.identifier.value;
+      if (form.password) state.authPin = form.password.value;
+    }
+
+    function toggleAuthPinVisibility() {
+      syncAuthDraftFromDom();
+      state.showPassword = !state.showPassword;
+      render();
+    }
+
+    function clearAuthFieldError(field, inputEl) {
+      if (state.authFieldErrors && state.authFieldErrors[field]) {
+        delete state.authFieldErrors[field];
+      }
+      if (inputEl) {
+        const wrap = inputEl.closest(".auth-field-wrap");
+        if (wrap) wrap.style.borderColor = "var(--v-border)";
+        const block = inputEl.closest(".auth-field-block");
+        const errNode = block ? block.querySelector(".auth-field-err") : null;
+        if (errNode) errNode.remove();
+      }
     }
 
     async function restoreSession() {
@@ -507,32 +539,32 @@
 
     async function handleAuthSubmit(e) {
       e.preventDefault();
-      const f = e.target;
-      const idCheck = validatePhoneOrEmail(f.identifier.value);
+      syncAuthDraftFromDom();
+      const fieldErrors = {};
+      const cleanName = state.authFullName.trim();
+      if (state.authMode === "signup" && cleanName.length < 2) {
+        fieldErrors.fullName = "Full name must be at least 2 characters.";
+      }
+      const idCheck = validatePhoneOrEmail(state.authIdentifier);
       if (!idCheck.ok) {
-        showToast(idCheck.error, true);
+        fieldErrors.identifier = idCheck.error;
+      }
+      const pinErr = validatePinRule(state.authPin);
+      if (pinErr) {
+        fieldErrors.pin = pinErr;
+      }
+      if (Object.keys(fieldErrors).length > 0) {
+        state.authFieldErrors = fieldErrors;
+        state.errorMsg = "";
+        render();
         return;
       }
-      const password = f.password.value;
-      if (state.authMode === "signup") {
-        const fullName = f.fullName.value.trim();
-        if (fullName.length < 2) {
-          showToast("Full name must be at least 2 characters.", true);
-          return;
-        }
-        const pwErr = validatePasswordRule(password);
-        if (pwErr) {
-          showToast(pwErr, true);
-          return;
-        }
-      } else if (!password) {
-        showToast("Please enter your password.", true);
-        return;
-      }
+      const password = state.authPin.trim();
+      state.authFieldErrors = {};
       state.loading = true; state.errorMsg = ""; render();
       try {
         const payload = state.authMode === "signup"
-          ? { full_name: f.fullName.value.trim(), identifier: idCheck.value, password }
+          ? { full_name: cleanName, identifier: idCheck.value, password }
           : { identifier: idCheck.value, password };
         const path = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
         const auth = await api(path, { method: "POST", body: JSON.stringify(payload) });
@@ -540,6 +572,10 @@
         localStorage.setItem("sanchay_token", auth.access_token);
         state.user = auth.user;
         state.shop = auth.shop;
+        state.authFullName = "";
+        state.authIdentifier = "";
+        state.authPin = "";
+        state.authFieldErrors = {};
         if (state.shop && state.shop.theme_palette) {
           state.palette = state.shop.theme_palette;
           localStorage.setItem("sanchay_palette", state.palette);
@@ -547,7 +583,17 @@
         showToast(state.authMode === "signup" ? "Account created! Complete shop setup." : `Welcome, ${auth.user.full_name}`);
         if (state.shop) await refreshAll();
       } catch (err) {
-        showToast(err.message, true);
+        const msg = err.message || "Authentication failed.";
+        const low = msg.toLowerCase();
+        if (low.includes("exist") || low.includes("phone") || low.includes("email") || low.includes("identifier")) {
+          state.authFieldErrors = { identifier: msg };
+        } else if (low.includes("name")) {
+          state.authFieldErrors = { fullName: msg };
+        } else if (low.includes("pin") || low.includes("invalid")) {
+          state.authFieldErrors = { pin: msg };
+        } else {
+          showToast(msg, true);
+        }
       } finally {
         state.loading = false; render();
       }
@@ -1311,6 +1357,7 @@
 
     function renderAuthScreen() {
       const isSignup = state.authMode === "signup";
+      const errs = state.authFieldErrors || {};
       return `
         <div class="w-full space-y-3.5 py-2">
           <div class="rounded-3xl p-5 text-white shadow-lg flex items-center gap-4" style="background: var(--v-hero);">
@@ -1324,34 +1371,36 @@
             </div>
           </div>
           ${renderBanner()}
-          <form onsubmit="handleAuthSubmit(event)" class="rounded-3xl p-5 border space-y-3.5 shadow-md" style="background: var(--v-card); border-color: var(--v-border);">
+          <form id="authForm" onsubmit="handleAuthSubmit(event)" novalidate class="rounded-3xl p-5 border space-y-3.5 shadow-md" style="background: var(--v-card); border-color: var(--v-border);">
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="state.authMode='login'; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${!isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
-              <button type="button" onclick="state.authMode='signup'; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
+              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='login'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${!isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
+              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='signup'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
             </div>
             ${isSignup ? `
-              <div class="space-y-1">
-                <label class="block text-xs font-semibold" style="color: var(--v-muted);">Full Name *</label>
-                <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                  <span style="color: var(--v-muted);">${SVG.user}</span>
-                  <input name="fullName" minlength="2" placeholder="Enter your full name" required class="w-full text-sm bg-transparent outline-none" />
+              <div class="space-y-1 auth-field-block">
+                <label class="block text-xs font-semibold" style="color: ${errs.fullName ? "var(--v-danger)" : "var(--v-muted)"};">Full Name *</label>
+                <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.fullName ? "var(--v-danger)" : "var(--v-border)"};">
+                  <span style="color: ${errs.fullName ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.user}</span>
+                  <input id="authFullNameInput" name="fullName" value="${escapeHtml(state.authFullName)}" oninput="state.authFullName = this.value; clearAuthFieldError('fullName', this);" placeholder="Enter your full name" class="w-full text-sm bg-transparent outline-none" />
                 </div>
+                ${errs.fullName ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.fullName)}</p>` : ""}
               </div>` : ""}
-            <div class="space-y-1">
-              <label class="block text-xs font-semibold" style="color: var(--v-muted);">10-Digit Phone Number or Email *</label>
-              <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                <span style="color: var(--v-muted);">${SVG.user}</span>
-                <input name="identifier" placeholder="e.g. 9876543210 or name@email.com" required class="w-full text-sm bg-transparent outline-none" />
+            <div class="space-y-1 auth-field-block">
+              <label class="block text-xs font-semibold" style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">10-Digit Phone Number or Email *</label>
+              <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.identifier ? "var(--v-danger)" : "var(--v-border)"};">
+                <span style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.user}</span>
+                <input id="authIdentifierInput" name="identifier" value="${escapeHtml(state.authIdentifier)}" oninput="state.authIdentifier = this.value; clearAuthFieldError('identifier', this);" placeholder="e.g. 9876543210 or name@email.com" class="w-full text-sm bg-transparent outline-none" />
               </div>
+              ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : ""}
             </div>
-            <div class="space-y-1">
-              <label class="block text-xs font-semibold" style="color: var(--v-muted);">Password *</label>
-              <div class="flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                <span style="color: var(--v-muted);">${SVG.lock}</span>
-                <input name="password" type="${state.showPassword ? "text" : "password"}" minlength="6" placeholder="${isSignup ? "Min 6 chars (letters + numbers)" : "Enter your password"}" required class="w-full text-sm bg-transparent outline-none" />
-                <button type="button" onclick="state.showPassword = !state.showPassword; render();" title="Show/Hide Password" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
+            <div class="space-y-1 auth-field-block">
+              <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
+              <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"};">
+                <span style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.lock}</span>
+                <input id="authPinInput" name="password" type="${state.showPassword ? "text" : "password"}" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${escapeHtml(state.authPin)}" oninput="state.authPin = this.value; clearAuthFieldError('pin', this);" placeholder="Enter 6-digit PIN (e.g. 123456)" class="w-full text-sm bg-transparent outline-none tracking-widest" />
+                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="cursor-pointer" style="color: var(--v-muted);">${state.showPassword ? SVG.eyeOff : SVG.eye}</button>
               </div>
-              ${isSignup ? `<p class="text-[11px]" style="color: var(--v-muted);">Use at least 6 characters with at least 1 letter and 1 number.</p>` : ""}
+              ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Compulsory 6-digit numeric PIN (digits 0-9 only).</p>`}
             </div>
             <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer shadow-sm" style="background: var(--v-primary); color: var(--v-primary-fg);">
               ${state.loading ? "Please wait..." : (isSignup ? "Sign Up & Setup Shop" : "Login to Shop")}

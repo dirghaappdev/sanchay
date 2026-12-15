@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -61,11 +63,21 @@ fun AuthScreen(
     var isSignupMode by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
     var identifier by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
-    var localError by remember { mutableStateOf<String?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var showPin by remember { mutableStateOf(false) }
+    var fullNameError by remember { mutableStateOf<String?>(null) }
+    var identifierError by remember { mutableStateOf<String?>(null) }
+    var pinError by remember { mutableStateOf<String?>(null) }
 
-    fun validateAuthInput(): String? {
+    fun validateAuthFields(): Boolean {
+        var valid = true
+        if (isSignupMode && fullName.trim().length < 2) {
+            fullNameError = "Full name must be at least 2 characters."
+            valid = false
+        } else {
+            fullNameError = null
+        }
+
         val rawId = identifier.trim()
         val idValid = if (rawId.contains("@")) {
             Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(rawId)
@@ -74,14 +86,20 @@ fun AuthScreen(
             if (d.startsWith("+91") && d.length == 13) d = d.drop(3)
             Regex("^\\d{10}$").matches(d)
         }
-        if (!idValid) return "Enter a valid 10-digit phone number or email."
-        if (isSignupMode) {
-            if (fullName.trim().length < 2) return "Full name must be at least 2 characters."
-            if (password.length < 6 || !password.any { it.isLetter() } || !password.any { it.isDigit() }) {
-                return "Password must be at least 6 characters with a letter and a number."
-            }
+        if (!idValid) {
+            identifierError = "Enter a valid 10-digit phone number or email."
+            valid = false
+        } else {
+            identifierError = null
         }
-        return null
+
+        if (!Regex("^\\d{6}$").matches(pin.trim())) {
+            pinError = "PIN must be a compulsory 6-digit number (0-9)."
+            valid = false
+        } else {
+            pinError = null
+        }
+        return valid
     }
 
     Column(
@@ -151,13 +169,23 @@ fun AuthScreen(
                 ) {
                     FilterChip(
                         selected = !isSignupMode,
-                        onClick = { isSignupMode = false },
+                        onClick = {
+                            isSignupMode = false
+                            fullNameError = null
+                            identifierError = null
+                            pinError = null
+                        },
                         label = { Text("Login") },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = isSignupMode,
-                        onClick = { isSignupMode = true },
+                        onClick = {
+                            isSignupMode = true
+                            fullNameError = null
+                            identifierError = null
+                            pinError = null
+                        },
                         label = { Text("Create Account") },
                         modifier = Modifier.weight(1f)
                     )
@@ -166,9 +194,11 @@ fun AuthScreen(
                 if (isSignupMode) {
                     OutlinedTextField(
                         value = fullName,
-                        onValueChange = { fullName = it },
-                        label = { Text("Your Full Name") },
+                        onValueChange = { fullName = it; fullNameError = null },
+                        label = { Text("Your Full Name *") },
                         leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                        isError = fullNameError != null,
+                        supportingText = fullNameError?.let { err -> { Text(err) } },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -177,37 +207,48 @@ fun AuthScreen(
 
                 OutlinedTextField(
                     value = identifier,
-                    onValueChange = { identifier = it },
-                    label = { Text("Phone Number or Email") },
+                    onValueChange = { identifier = it; identifierError = null },
+                    label = { Text("10-Digit Phone Number or Email *") },
                     leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null) },
+                    isError = identifierError != null,
+                    supportingText = identifierError?.let { err -> { Text(err) } },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password (min 6 chars)") },
+                    value = pin,
+                    onValueChange = { next ->
+                        if (next.length <= 6) {
+                            pin = next
+                            pinError = null
+                        }
+                    },
+                    label = { Text("6-Digit PIN *") },
                     leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                     trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
+                        IconButton(onClick = { showPin = !showPin }) {
                             Icon(
-                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Toggle password"
+                                imageVector = if (showPin) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Toggle PIN visibility"
                             )
                         }
                     },
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
+                    isError = pinError != null,
+                    supportingText = {
+                        Text(pinError ?: "Compulsory 6-digit numeric PIN (0-9)")
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                val shownError = localError ?: errorMessage
-                if (!shownError.isNullOrBlank()) {
+                if (!errorMessage.isNullOrBlank()) {
                     Text(
-                        text = shownError,
+                        text = errorMessage,
                         color = vc.danger,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
@@ -216,19 +257,14 @@ fun AuthScreen(
 
                 Button(
                     onClick = {
-                        val err = validateAuthInput()
-                        if (err != null) {
-                            localError = err
-                            return@Button
-                        }
-                        localError = null
+                        if (!validateAuthFields()) return@Button
                         if (isSignupMode) {
-                            onSignup(fullName.trim(), identifier.trim(), password)
+                            onSignup(fullName.trim(), identifier.trim(), pin.trim())
                         } else {
-                            onLogin(identifier.trim(), password)
+                            onLogin(identifier.trim(), pin.trim())
                         }
                     },
-                    enabled = !isLoading && identifier.isNotBlank() && password.isNotBlank() && (!isSignupMode || fullName.isNotBlank()),
+                    enabled = !isLoading,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()

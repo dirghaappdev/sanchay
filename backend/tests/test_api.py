@@ -146,6 +146,8 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("Sanchay", web.text)
         self.assertIn("/sanchay-logo.jpg", web.text)
         self.assertIn("renderSplashScreen", web.text)
+        self.assertIn("toggleAuthPinVisibility", web.text)
+        self.assertIn("authFieldErrors", web.text)
 
         logo = self.client.get("/sanchay-logo.jpg")
         self.assertEqual(logo.status_code, 200)
@@ -157,19 +159,31 @@ class SanchayApiTests(unittest.TestCase):
     def test_phone_password_and_theme_validation(self) -> None:
         bad_phone = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Priya", "identifier": "12345", "password": "Password1"},
+            json={"full_name": "Priya", "identifier": "12345", "password": "123456"},
         )
         self.assertEqual(bad_phone.status_code, 422)
 
-        bad_pw = self.client.post(
+        bad_pin_letters = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Priya", "identifier": "9876543210", "password": "onlyletters"},
+            json={"full_name": "Priya", "identifier": "9876543210", "password": "abc123"},
         )
-        self.assertEqual(bad_pw.status_code, 422)
+        self.assertEqual(bad_pin_letters.status_code, 422)
+
+        bad_pin_short = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Priya", "identifier": "9876543210", "password": "12345"},
+        )
+        self.assertEqual(bad_pin_short.status_code, 422)
+
+        bad_login_pin = self.client.post(
+            "/api/auth/login",
+            json={"identifier": "9876543210", "password": "pass"},
+        )
+        self.assertEqual(bad_login_pin.status_code, 422)
 
         ok = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Priya", "identifier": "9876543210", "password": "Pass123"},
+            json={"full_name": "Priya", "identifier": "9876543210", "password": "123456"},
         )
         self.assertEqual(ok.status_code, 201)
         headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
@@ -213,7 +227,7 @@ class SanchayApiTests(unittest.TestCase):
             json={
                 "full_name": "Priya Deshmukh",
                 "identifier": "9876543210",
-                "password": "secret123",
+                "password": "112233",
             },
         )
         self.assertEqual(signup.status_code, 201, signup.text)
@@ -246,7 +260,7 @@ class SanchayApiTests(unittest.TestCase):
         # 4. Login returns user + shop
         login_resp = self.client.post(
             "/api/auth/login",
-            json={"identifier": "9876543210", "password": "secret123"},
+            json={"identifier": "9876543210", "password": "112233"},
         )
         self.assertEqual(login_resp.status_code, 200, login_resp.text)
         self.assertEqual(login_resp.json()["shop"]["shop_name"], "Sanchay Beauty & Gifts")
@@ -293,7 +307,7 @@ class SanchayApiTests(unittest.TestCase):
         # 7. Second vendor isolation check
         signup2 = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Rahul", "identifier": "rahul@shop.in", "password": "password123"},
+            json={"full_name": "Rahul", "identifier": "rahul@shop.in", "password": "654321"},
         )
         headers2 = {"Authorization": f"Bearer {signup2.json()['access_token']}"}
         self.client.put("/api/shop", headers=headers2, json={"shop_name": "Rahul Gifts"})
@@ -303,7 +317,7 @@ class SanchayApiTests(unittest.TestCase):
     def test_single_active_session_enforcement(self) -> None:
         s1 = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Single User", "identifier": "9988776655", "password": "Password1"},
+            json={"full_name": "Single User", "identifier": "9988776655", "password": "246810"},
         )
         self.assertEqual(s1.status_code, 201)
         token1 = s1.json()["access_token"]
@@ -312,7 +326,7 @@ class SanchayApiTests(unittest.TestCase):
         # Second login with same credentials invalidates token1 immediately
         s2 = self.client.post(
             "/api/auth/login",
-            json={"identifier": "9988776655", "password": "Password1"},
+            json={"identifier": "9988776655", "password": "246810"},
         )
         self.assertEqual(s2.status_code, 200)
         token2 = s2.json()["access_token"]
@@ -330,7 +344,7 @@ class SanchayApiTests(unittest.TestCase):
     def test_reorder_customer_insights_and_offer_notifications(self) -> None:
         signup = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Meera", "identifier": "meera@sanchay.in", "password": "password123"},
+            json={"full_name": "Meera", "identifier": "meera@sanchay.in", "password": "135790"},
         )
         self.assertEqual(signup.status_code, 201, signup.text)
         headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
@@ -463,7 +477,7 @@ class SanchayApiTests(unittest.TestCase):
     def test_khata_credit_partial_payments_and_reversals(self) -> None:
         signup = self.client.post(
             "/api/auth/signup",
-            json={"full_name": "Kiran", "identifier": "kiran@sanchay.in", "password": "Password1"},
+            json={"full_name": "Kiran", "identifier": "kiran@sanchay.in", "password": "456789"},
         )
         headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
         self.client.put("/api/shop", headers=headers, json={"shop_name": "Kiran Store"})
@@ -549,7 +563,7 @@ class SanchayApiTests(unittest.TestCase):
             app.dependency_overrides[get_database] = lambda: db1
             signup = self.client.post(
                 "/api/auth/signup",
-                json={"full_name": "Asha", "identifier": "asha@sanchay.in", "password": "password123"},
+                json={"full_name": "Asha", "identifier": "asha@sanchay.in", "password": "987654"},
             )
             self.assertEqual(signup.status_code, 201)
             headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}

@@ -28,6 +28,7 @@ class OrderStatus(str, Enum):
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 PHONE_RE = re.compile(r"^\d{10}$")
+PIN_RE = re.compile(r"^\d{6}$")
 
 
 def _normalize_phone_or_email(value: str) -> str:
@@ -47,7 +48,7 @@ def _normalize_phone_or_email(value: str) -> str:
 class SignupRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     identifier: str = Field(..., min_length=3, max_length=120, description="10-digit phone number or email")
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=6, max_length=6, description="Compulsory 6-digit numeric PIN")
 
     @field_validator("identifier")
     @classmethod
@@ -57,19 +58,28 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
-        if len(v) < 6 or not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
-            raise ValueError("Password must be at least 6 characters and include both a letter and a number.")
-        return v
+        cleaned = v.strip()
+        if not PIN_RE.match(cleaned):
+            raise ValueError("PIN must be a compulsory 6-digit number (digits 0-9 only).")
+        return cleaned
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=3, max_length=120)
-    password: str = Field(..., min_length=1, max_length=128)
+    password: str = Field(..., min_length=6, max_length=6, description="Compulsory 6-digit numeric PIN")
 
     @field_validator("identifier")
     @classmethod
     def validate_login_identifier(cls, v: str) -> str:
         return _normalize_phone_or_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def validate_login_pin(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not PIN_RE.match(cleaned):
+            raise ValueError("PIN must be a compulsory 6-digit number (digits 0-9 only).")
+        return cleaned
 
 
 class UserOut(BaseModel):
