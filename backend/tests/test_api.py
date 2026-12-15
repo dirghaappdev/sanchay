@@ -734,6 +734,49 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(a_data["analytics"]["top_demanding_products"][0]["product_name"], "Matte Lipstick")
         self.assertEqual(prod["sku"], "LIP-01")
 
+        # 6. Hindi Devanagari voice command: restock, bill & daily analytics
+        hi_restock = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "२० मैट लिपस्टिक स्टॉक में जोड़ो", "language": "hi"},
+        )
+        self.assertEqual(hi_restock.status_code, 200, hi_restock.text)
+        self.assertTrue(hi_restock.json()["success"])
+        self.assertEqual(hi_restock.json()["updated_product"]["stock_qty"], 37)
+        self.assertIn("स्टॉक", hi_restock.json()["reply"])
+
+        hi_bill = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "प्रिया के लिए २ लिपस्टिक का बिल बनाओ", "language": "hi"},
+        )
+        self.assertEqual(hi_bill.status_code, 200, hi_bill.text)
+        self.assertTrue(hi_bill.json()["success"])
+        self.assertEqual(hi_bill.json()["order"]["total_amount"], 600.0)
+        self.assertEqual(hi_bill.json()["order"]["customer_name"], "Priya")
+        self.assertIn("बिल", hi_bill.json()["reply"])
+
+        # 7. Marathi Devanagari voice command: restock & daily analytics
+        mr_restock = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "१० मॅट लिपस्टिक स्टॉकमध्ये वाढवा", "language": "mr"},
+        )
+        self.assertEqual(mr_restock.status_code, 200, mr_restock.text)
+        self.assertTrue(mr_restock.json()["success"])
+        self.assertEqual(mr_restock.json()["updated_product"]["stock_qty"], 45)
+        self.assertIn("स्टॉक", mr_restock.json()["reply"])
+
+        mr_ana = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "आजची विक्री आणि नफा दाखवा", "language": "mr"},
+        )
+        self.assertEqual(mr_ana.status_code, 200, mr_ana.text)
+        self.assertTrue(mr_ana.json()["success"])
+        self.assertEqual(mr_ana.json()["navigate_tab"], "reports")
+        self.assertIn("आजचा अहवाल", mr_ana.json()["reply"])
+
 
 if __name__ == "__main__":
     unittest.main()

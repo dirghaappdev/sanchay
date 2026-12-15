@@ -25,133 +25,161 @@ from app.utils import serialize_product, utc_now
 
 router = APIRouter(prefix="/api/assistant", tags=["Sanchay AI Assistant"])
 
-_WORD_NUMBERS: dict[str, int] = {
-    "zero": 0,
-    "one": 1,
-    "ek": 1,
-    "two": 2,
-    "do": 2,
-    "three": 3,
-    "teen": 3,
-    "four": 4,
-    "char": 4,
-    "five": 5,
-    "paanch": 5,
-    "panch": 5,
-    "six": 6,
-    "chhe": 6,
-    "seven": 7,
-    "saat": 7,
-    "eight": 8,
-    "aath": 8,
-    "nine": 9,
-    "nau": 9,
-    "ten": 10,
-    "das": 10,
-    "fifteen": 15,
-    "pandrah": 15,
-    "twenty": 20,
-    "bees": 20,
-    "thirty": 30,
-    "tees": 30,
-    "fifty": 50,
-    "pachas": 50,
-    "hundred": 100,
-    "sau": 100,
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+_DEVANAGARI_INDEP_VOWELS: dict[str, str] = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
+    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऍ": "e",
 }
 
-_STOP_WORDS = {
-    "add",
-    "restock",
-    "increase",
-    "plus",
-    "badhao",
-    "aaya",
-    "reduce",
-    "remove",
-    "decrease",
-    "deduct",
-    "minus",
-    "kam",
-    "ghatao",
-    "damage",
-    "damaged",
-    "set",
-    "stock",
-    "inventory",
-    "price",
-    "rate",
-    "selling",
-    "to",
-    "of",
-    "by",
-    "in",
-    "from",
-    "for",
-    "the",
-    "a",
-    "an",
-    "me",
-    "mein",
-    "ko",
-    "ka",
-    "ki",
-    "karo",
-    "kardo",
-    "pcs",
-    "pc",
-    "pieces",
-    "piece",
-    "unit",
-    "units",
-    "pack",
-    "packs",
-    "strip",
-    "strips",
-    "bill",
-    "invoice",
-    "create",
-    "issue",
-    "make",
-    "generate",
-    "sell",
-    "order",
-    "cash",
-    "upi",
-    "card",
-    "credit",
-    "khata",
-    "udhar",
-    "paid",
-    "pay",
-    "rupees",
-    "rs",
-    "please",
-    "plz",
-    "update",
-    "change",
-    "new",
-    "customer",
-    "via",
-    "on",
-    "with",
+_DEVANAGARI_CONSONANTS: dict[str, str] = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n",
+    "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "n",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+    "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+    "य": "y", "र": "r", "ल": "l", "ळ": "l", "व": "v",
+    "श": "sh", "ष": "sh", "स": "s", "ह": "h",
+    "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f",
 }
+
+_DEVANAGARI_MATRAS: dict[str, str] = {
+    "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
+    "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au",
+    "ॉ": "o", "ॅ": "e", "ं": "n", "ँ": "n", "ः": "h",
+}
+
+_WORD_NUMBERS: dict[str, int] = {
+    "zero": 0, "one": 1, "ek": 1, "एक": 1,
+    "two": 2, "do": 2, "don": 2, "दो": 2, "दोन": 2,
+    "three": 3, "teen": 3, "तीन": 3,
+    "four": 4, "char": 4, "chaar": 4, "चार": 4,
+    "five": 5, "paanch": 5, "panch": 5, "paach": 5, "पांच": 5, "पाँच": 5, "पाच": 5,
+    "six": 6, "chhe": 6, "saha": 6, "छह": 6, "सहा": 6,
+    "seven": 7, "saat": 7, "सात": 7,
+    "eight": 8, "aath": 8, "आठ": 8,
+    "nine": 9, "nau": 9, "नौ": 9, "नऊ": 9,
+    "ten": 10, "das": 10, "daha": 10, "दस": 10, "दहा": 10,
+    "twelve": 12, "barah": 12, "bara": 12, "बारह": 12, "बारा": 12,
+    "fifteen": 15, "pandrah": 15, "pandhra": 15, "पंद्रह": 15, "पंधरा": 15,
+    "twenty": 20, "bees": 20, "vis": 20, "बीस": 20, "वीस": 20,
+    "thirty": 30, "tees": 30, "तीस": 30,
+    "fifty": 50, "pachas": 50, "pannas": 50, "पचास": 50, "पन्नास": 50,
+    "hundred": 100, "sau": 100, "shambhar": 100, "सौ": 100, "शंभर": 100,
+}
+
+_LATIN_STOP_WORDS = {
+    "add", "restock", "increase", "plus", "badhao", "badhava", "aaya", "jodo", "joda",
+    "reduce", "remove", "decrease", "deduct", "minus", "kam", "kami", "ghatao", "damage", "damaged",
+    "set", "stock", "inventory", "price", "rate", "selling", "kimat",
+    "to", "of", "by", "in", "from", "for", "the", "a", "an", "me", "mein", "madhe", "madhye",
+    "ko", "ka", "ki", "ke", "la", "cha", "che", "chi", "sathi", "karo", "kardo", "kara", "bana", "banao", "banva",
+    "pcs", "pc", "pieces", "piece", "unit", "units", "pack", "packs", "strip", "strips", "nag",
+    "bill", "bil", "invoice", "create", "issue", "make", "generate", "sell", "becho", "vika", "order",
+    "cash", "rokad", "rokh", "upi", "card", "credit", "khata", "khate", "khatyat", "udhar", "udhari",
+    "paid", "pay", "diya", "diye", "dile", "jama", "rupees", "rs", "rupaye", "please", "plz",
+    "update", "change", "new", "customer", "grahak", "via", "on", "with", "ne", "keli",
+}
+
+_DEVANAGARI_HINT_MAP: dict[str, str] = {
+    # Hindi & Marathi command keywords normalized to English tokens for unified matching
+    "मदद": "help", "सहाय्य": "help", "कमांड": "commands",
+    "जोड़ो": "add", "जोड़ें": "add", "बढ़ाओ": "add", "बढ़ाएं": "add", "वाढवा": "add", "टाका": "add", "जोडा": "add", "आया": "add", "रिस्टॉक": "restock",
+    "कम": "reduce", "घटाओ": "reduce", "हटाओ": "remove", "काढा": "remove", "कमी": "reduce", "नुकसान": "damage",
+    "सेट": "set", "स्टॉक": "stock", "स्टॉकमध्ये": "stock", "स्टॉकचा": "stock",
+    "कीमत": "price", "किंमत": "price", "रेट": "price", "भाव": "price",
+    "बिल": "bill", "पावती": "bill", "बनाओ": "create", "बनाएं": "create", "बनवा": "create", "काटो": "issue", "जारी": "issue", "बेचो": "sell", "विका": "sell",
+    "खाता": "khata", "खाते": "khata", "खात्यात": "khata", "खात्यावर": "khata", "उधार": "udhar", "उधारी": "udhar", "जमा": "jama",
+    "नकद": "cash", "रोख": "cash", "रुपए": "rupees", "रुपये": "rupees", "यूपीआई": "upi", "कार्ड": "card",
+    "दिए": "paid", "दिया": "paid", "दिले": "paid", "मिले": "received", "मिळाले": "received", "पेमेंट": "paid",
+    "आज": "today", "आजचा": "today", "आजची": "today", "आजकी": "today", "दैनिक": "daily",
+    "बिक्री": "sales", "विक्री": "sales", "मुनाफा": "profit", "नफा": "profit", "फायदा": "profit",
+    "रिपोर्ट": "reports", "अहवाल": "reports", "एनालिटिक्स": "analytics", "विश्लेषण": "analytics", "मांग": "demanding", "मागणी": "demanding",
+    "खोलो": "open", "दिखाओ": "show", "बताओ": "show", "दाखवा": "show", "उघडा": "open",
+    "ग्राहक": "customers", "होम": "home", "डैशबोर्ड": "dashboard",
+    "और": "and", "आणि": "and", "व": "and", "तथा": "and",
+    "के": "for", "लिए": "for", "साठे": "for", "साठी": "for", "को": "to", "में": "in", "से": "from",
+}
+
+
+def _devanagari_to_latin(word: str) -> str:
+    word = word.translate(_DEVANAGARI_DIGITS)
+    if not any("\u0900" <= ch <= "\u097f" for ch in word):
+        return word.lower()
+    out: list[str] = []
+    i = 0
+    n = len(word)
+    while i < n:
+        ch = word[i]
+        if ch in _DEVANAGARI_INDEP_VOWELS:
+            out.append(_DEVANAGARI_INDEP_VOWELS[ch])
+            i += 1
+        elif ch in _DEVANAGARI_CONSONANTS:
+            cons = _DEVANAGARI_CONSONANTS[ch]
+            nxt = word[i + 1] if i + 1 < n else ""
+            if nxt == "्":
+                out.append(cons)
+                i += 2
+            elif nxt in _DEVANAGARI_MATRAS:
+                out.append(cons + _DEVANAGARI_MATRAS[nxt])
+                i += 2
+            else:
+                # Add inherent 'a' unless end of word
+                out.append(cons + ("a" if i + 1 < n and word[i + 1] in _DEVANAGARI_CONSONANTS else ""))
+                i += 1
+        elif ch in _DEVANAGARI_MATRAS:
+            out.append(_DEVANAGARI_MATRAS[ch])
+            i += 1
+        elif ch == "्" or ch == "़":
+            i += 1
+        else:
+            out.append(ch.lower())
+            i += 1
+    return "".join(out)
 
 
 def _normalize_command(text: str) -> str:
-    cleaned = re.sub(r"[₹]", " ", text.strip())
-    tokens = re.findall(r"[a-zA-Z0-9.+_-]+", cleaned.lower())
+    cleaned = re.sub(r"[₹।?!,;]+", " ", text.strip().translate(_DEVANAGARI_DIGITS))
+    tokens = re.findall(r"[^\s]+", cleaned)
     normalized: list[str] = []
-    for tok in tokens:
-        if tok in _WORD_NUMBERS:
-            normalized.append(str(_WORD_NUMBERS[tok]))
+    for raw_tok in tokens:
+        low_tok = raw_tok.lower()
+        if low_tok in _WORD_NUMBERS:
+            normalized.append(str(_WORD_NUMBERS[low_tok]))
+            continue
+        if low_tok in _DEVANAGARI_HINT_MAP:
+            normalized.append(_DEVANAGARI_HINT_MAP[low_tok])
+            continue
+        # Strip common Hindi/Marathi postposition suffixes while mapping stem
+        matched_hint = False
+        for suf in ("साठी", "मध्ये", "वर", "ची", "चे", "चा", "ला", "ने"):
+            if low_tok.endswith(suf) and len(low_tok) > len(suf) + 1:
+                stem = low_tok[: -len(suf)]
+                if stem in _DEVANAGARI_HINT_MAP:
+                    normalized.append(_DEVANAGARI_HINT_MAP[stem])
+                else:
+                    normalized.append(_devanagari_to_latin(stem))
+                normalized.append(_DEVANAGARI_HINT_MAP.get(suf, _devanagari_to_latin(suf)))
+                matched_hint = True
+                break
+        if matched_hint:
+            continue
+        trans = _devanagari_to_latin(raw_tok)
+        if trans in _WORD_NUMBERS:
+            normalized.append(str(_WORD_NUMBERS[trans]))
         else:
-            normalized.append(tok)
+            normalized.append(trans)
     return " ".join(normalized)
 
 
 def _match_product(fragment: str, products: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, float]:
-    frag_tokens = [tok for tok in re.findall(r"[a-z0-9]+", fragment.lower()) if tok not in _STOP_WORDS and not tok.isdigit()]
+    raw_words = re.findall(r"[a-z0-9\u0900-\u097f]+", fragment.lower())
+    frag_tokens = []
+    for tok in raw_words:
+        trans = _devanagari_to_latin(tok)
+        if tok in _LATIN_STOP_WORDS or trans in _LATIN_STOP_WORDS or trans.isdigit():
+            continue
+        frag_tokens.append(trans)
     clean_frag = " ".join(frag_tokens).strip()
     if not clean_frag or not products:
         return None, 0.0
@@ -159,9 +187,9 @@ def _match_product(fragment: str, products: list[dict[str, Any]]) -> tuple[dict[
     best_doc: dict[str, Any] | None = None
     best_score = 0.0
     for prod in products:
-        name = (prod.get("name") or "").lower()
-        brand = (prod.get("brand") or "").lower()
-        variant = (prod.get("variant") or "").lower()
+        name = _devanagari_to_latin(prod.get("name") or "")
+        brand = _devanagari_to_latin(prod.get("brand") or "")
+        variant = _devanagari_to_latin(prod.get("variant") or "")
         sku = (prod.get("sku") or "").lower()
         combined = " ".join(part for part in [name, brand, variant, sku] if part).strip()
         if clean_frag == name or clean_frag == sku:
@@ -177,12 +205,18 @@ def _match_product(fragment: str, products: list[dict[str, Any]]) -> tuple[dict[
 
         prod_tokens = set(re.findall(r"[a-z0-9]+", combined))
         if frag_tokens and prod_tokens:
-            overlap = sum(1 for t in frag_tokens if t in prod_tokens or any(t in pt or pt in t for pt in prod_tokens if len(pt) >= 3))
-            token_ratio = overlap / len(frag_tokens)
-            score = max(score, token_ratio * 0.85)
+            overlap = 0.0
+            for ft in frag_tokens:
+                if ft in prod_tokens:
+                    overlap += 1.0
+                else:
+                    best_tok_sim = max(SequenceMatcher(None, ft, pt).ratio() for pt in prod_tokens)
+                    if best_tok_sim >= 0.72:
+                        overlap += best_tok_sim
+            score = max(score, (overlap / len(frag_tokens)) * 0.86)
 
         seq_ratio = SequenceMatcher(None, clean_frag, name).ratio()
-        score = max(score, seq_ratio * 0.82)
+        score = max(score, seq_ratio * 0.84)
 
         if score > best_score:
             best_score = score
@@ -204,15 +238,14 @@ def _match_customer(text: str, customers: list[dict[str, Any]]) -> dict[str, Any
     best: dict[str, Any] | None = None
     best_score = 0.0
     for cust in customers:
-        cname = (cust.get("name") or "").strip()
+        cname = _devanagari_to_latin(cust.get("name") or "").strip()
         if not cname:
             continue
-        clow = cname.lower()
-        if re.search(rf"\b{re.escape(clow)}\b", lowered):
+        if re.search(rf"\b{re.escape(cname)}\b", lowered):
             return cust
-        for part in clow.split():
-            if len(part) >= 3 and re.search(rf"\b{re.escape(part)}\b", lowered):
-                score = len(part) / max(len(clow), 1) + 0.5
+        for part in cname.split():
+            if len(part) >= 3 and (re.search(rf"\b{re.escape(part)}\b", lowered) or part in lowered):
+                score = len(part) / max(len(cname), 1) + 0.55
                 if score > best_score:
                     best_score = score
                     best = cust
@@ -227,18 +260,21 @@ def _extract_customer_details(raw_norm: str, customers: list[dict[str, Any]]) ->
     name = matched_cust["name"] if matched_cust else ""
     if not name:
         m_cust = re.search(
-            r"\b(?:for|customer|client|buyer|to)\s+([a-z][a-z]+(?:\s+[a-z][a-z]+)?)(?=\s+(?:via|by|on|in|paid|pay|cash|upi|card|credit|khata|udhar|\d)|$)",
+            r"\b(?:for|customer|client|buyer|to)\s+([a-z][a-z]+(?:\s+[a-z][a-z]+)?)(?=\s+(?:via|by|on|in|for|paid|pay|cash|upi|card|credit|khata|udhar|\d)|$)",
             raw_norm,
         )
         if m_cust:
-            candidate = " ".join(w for w in m_cust.group(1).split() if w not in _STOP_WORDS)
+            candidate = " ".join(w for w in m_cust.group(1).split() if w not in _LATIN_STOP_WORDS)
             if len(candidate) >= 2:
                 name = candidate.title()
 
     if not name:
-        m_khata_owner = re.search(r"\bto\s+([a-z][a-z]+)(?:'s)?\s+khata\b", raw_norm)
-        if m_khata_owner and m_khata_owner.group(1) not in _STOP_WORDS:
-            name = m_khata_owner.group(1).title()
+        m_prefix = re.search(
+            r"\b([a-z][a-z]{1,20})\s+(?:for|khata|paid)\b",
+            raw_norm,
+        )
+        if m_prefix and m_prefix.group(1) not in _LATIN_STOP_WORDS and m_prefix.group(1) not in {"today", "show", "create", "add"}:
+            name = m_prefix.group(1).title()
 
     return (str(matched_cust["_id"]) if matched_cust else None), name, phone
 
@@ -249,7 +285,7 @@ def _extract_bill_items(raw_norm: str, products: list[dict[str, Any]], matched_c
     cleaned = re.sub(r"\b(?:paid|jama|discount)\s+\d+(?:\.\d+)?\b", " ", cleaned)
     cleaned = re.sub(r"\b\d+(?:\.\d+)?\s*(?:paid|rupees|rs)\b", " ", cleaned)
     if matched_cust_name:
-        for tok in matched_cust_name.lower().split():
+        for tok in _devanagari_to_latin(matched_cust_name).split():
             if len(tok) >= 2:
                 cleaned = re.sub(rf"\b(?:for|to|customer)\s+{re.escape(tok)}\b", " ", cleaned)
                 cleaned = re.sub(rf"\b{re.escape(tok)}\b", " ", cleaned)
@@ -274,6 +310,14 @@ def _extract_bill_items(raw_norm: str, products: list[dict[str, Any]], matched_c
     return items, labels
 
 
+def _loc(lang: str, en: str, hi: str, mr: str) -> str:
+    if lang == "hi":
+        return hi
+    if lang == "mr":
+        return mr
+    return en
+
+
 @router.post("/command", response_model=AssistantCommandOut)
 async def execute_assistant_command(
     payload: AssistantCommandRequest,
@@ -281,6 +325,7 @@ async def execute_assistant_command(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ) -> AssistantCommandOut:
     raw = payload.command.strip()
+    lang = payload.language
     norm = _normalize_command(raw)
     cur = shop.get("currency_symbol", "₹")
     shop_id = str(shop["_id"])
@@ -288,23 +333,26 @@ async def execute_assistant_command(
     if re.search(r"\b(help|what can you do|commands|guide|examples)\b", norm):
         return AssistantCommandOut(
             intent="HELP",
-            reply=(
-                "You can speak or type shop instructions like: "
-                "\"Add 20 Matte Lipstick to stock\", "
-                "\"Create bill for 2 Lipstick and 1 Perfume for Priya via UPI\", "
-                "\"Add bill of 2 Kajal to Ramesh khata\", "
-                "\"Ramesh paid 200 khata\", or \"Show today's daily analytics\"."
+            reply=_loc(
+                lang,
+                "Speak or type instructions like: \"Add 20 Matte Lipstick to stock\", \"Create bill for 2 Lipstick for Priya via UPI\", \"Priya paid 100 khata\", or \"Show today's daily analytics\".",
+                "आप बोलकर या लिखकर ये निर्देश दे सकते हैं: \"20 मैट लिपस्टिक स्टॉक में जोड़ो\", \"प्रिया के लिए 2 लिपस्टिक का बिल बनाओ\", \"प्रिया ने 100 खाते में दिए\", या \"आज की बिक्री और मुनाफा दिखाओ\"।",
+                "तुम्ही बोलून किंवा टाइप करून सांगू शकता: \"20 मॅट लिपस्टिक स्टॉकमध्ये वाढवा\", \"प्रियासाठी 2 लिपस्टिकचे बिल बनवा\", \"प्रियाने 100 खात्यात दिले\", किंवा \"आजची विक्री आणि नफा दाखवा\".",
             ),
-            spoken_reply="Try saying add 20 items to stock, create bill for a customer, or show daily analytics.",
+            spoken_reply=_loc(
+                lang,
+                "Try saying add stock, create bill, or show daily analytics.",
+                "स्टॉक जोड़ने, बिल बनाने या आज की बिक्री देखने के लिए बोलें।",
+                "स्टॉक वाढवण्यासाठी, बिल बनवण्यासाठी किंवा आजची विक्री पाहण्यासाठी बोला.",
+            ),
             suggestions=[
-                "Show today's daily analytics",
-                "Show low stock items",
-                "Add 10 stock",
-                "Create bill",
+                _loc(lang, "Show today's daily analytics", "आज की बिक्री और मुनाफा दिखाओ", "आजची विक्री आणि नफा दाखवा"),
+                _loc(lang, "Show low stock items", "कम स्टॉक आइटम दिखाओ", "कमी स्टॉक दाखवा"),
+                _loc(lang, "Open billing", "बिलिंग खोलो", "बिलिंग उघडा"),
             ],
         )
 
-    # 1. Explicit navigation requests
+    # 1. Navigation commands
     nav_only_match = re.fullmatch(
         r"(?:open|go to|show|view|switch to)\s+(home|dashboard|stock|inventory|bill|billing|orders|customers|khata|reports|analytics)",
         norm,
@@ -312,44 +360,57 @@ async def execute_assistant_command(
     if nav_only_match:
         target = nav_only_match.group(1)
         tab_map = {
-            "home": "home",
-            "dashboard": "home",
-            "stock": "stock",
-            "inventory": "stock",
-            "bill": "bill",
-            "billing": "bill",
-            "orders": "bill",
-            "customers": "customers",
-            "khata": "customers",
-            "reports": "reports",
-            "analytics": "reports",
+            "home": "home", "dashboard": "home",
+            "stock": "stock", "inventory": "stock",
+            "bill": "bill", "billing": "bill", "orders": "bill",
+            "customers": "customers", "khata": "customers",
+            "reports": "reports", "analytics": "reports",
         }
         chosen = tab_map[target]
         return AssistantCommandOut(
             intent="NAVIGATE",
-            reply=f"Opened the {chosen.title()} screen.",
-            spoken_reply=f"Opened {chosen}.",
+            reply=_loc(
+                lang,
+                f"Opened the {chosen.title()} screen.",
+                f"{chosen.title()} स्क्रीन खुल गई है।",
+                f"{chosen.title()} स्क्रीन उघडली आहे.",
+            ),
+            spoken_reply=_loc(lang, f"Opened {chosen}.", f"{chosen} खुल गया।", f"{chosen} उघडले."),
             navigate_tab=chosen,
         )
 
     # 2. Low-stock inquiry
-    if re.search(r"\b(low stock|out of stock|reorder|need restock|kam saman|khatam)\b", norm):
+    if re.search(r"\b(low stock|out of stock|reorder|need restock)\b", norm) or ("low" in norm and "stock" in norm) or ("reduce" in norm and "stock" in norm and not re.search(r"\d", norm)):
         dash = await get_dashboard(date=None, demand_days=30, trend_days=7, shop=shop, db=db)
         low_list = dash.low_stock_products
         if not low_list:
             return AssistantCommandOut(
                 intent="LOW_STOCK",
-                reply="Great news! All products are currently above their low-stock threshold.",
-                spoken_reply="All products are well stocked.",
+                reply=_loc(
+                    lang,
+                    "Great news! All products are currently well stocked.",
+                    "अच्छी खबर! अभी सभी प्रोडक्ट पर्याप्त स्टॉक में हैं।",
+                    "छान! सध्या सर्व वस्तूंचा स्टॉक पुरेसा आहे.",
+                ),
+                spoken_reply=_loc(lang, "All products are well stocked.", "सभी प्रोडक्ट पर्याप्त स्टॉक में हैं।", "सर्व वस्तूंचा स्टॉक पुरेसा आहे."),
                 navigate_tab="stock",
                 analytics=dash,
             )
-        preview = ", ".join(f"{p.name} ({p.stock_qty} {p.unit} left)" for p in low_list[:5])
-        more = f" and {len(low_list) - 5} more." if len(low_list) > 5 else "."
+        preview = ", ".join(f"{p.name} ({p.stock_qty} {p.unit})" for p in low_list[:5])
         return AssistantCommandOut(
             intent="LOW_STOCK",
-            reply=f"{len(low_list)} low-stock item(s): {preview}{more}",
-            spoken_reply=f"You have {len(low_list)} low stock items including {low_list[0].name}.",
+            reply=_loc(
+                lang,
+                f"{len(low_list)} low-stock item(s): {preview}.",
+                f"{len(low_list)} कम स्टॉक आइटम: {preview}।",
+                f"{len(low_list)} कमी स्टॉक वस्तू: {preview}.",
+            ),
+            spoken_reply=_loc(
+                lang,
+                f"You have {len(low_list)} low stock items including {low_list[0].name}.",
+                f"{len(low_list)} आइटम कम स्टॉक में हैं।",
+                f"{len(low_list)} वस्तू कमी स्टॉकमध्ये आहेत.",
+            ),
             navigate_tab="stock",
             analytics=dash,
             suggestions=[f"Add 15 {low_list[0].name} to stock"],
@@ -357,7 +418,7 @@ async def execute_assistant_command(
 
     # 3. Daily analytics / sales / profit / demanding products
     if re.search(
-        r"\b(analytics|daily|summary|sales|bikri|revenue|profit|munafa|demanding|top selling|today|report|reports)\b",
+        r"\b(analytics|daily|summary|sales|revenue|profit|demanding|top selling|today|reports?)\b",
         norm,
     ) and not re.search(r"\b(bill|sell|invoice|add|restock|reduce|remove)\b", norm):
         dash = await get_dashboard(date=None, demand_days=30, trend_days=7, shop=shop, db=db)
@@ -365,22 +426,34 @@ async def execute_assistant_command(
         top_part = ""
         if dash.top_demanding_products:
             top = dash.top_demanding_products[0]
-            top_part = f" Top demanding item: {top.product_name} ({top.units_sold} sold)."
-        reply = (
-            f"Today's Summary ({s.date}): {s.total_orders} bill(s), "
-            f"Revenue {cur}{s.total_revenue:.0f}, Estimated Profit +{cur}{s.estimated_profit:.0f}, "
-            f"Units sold: {s.total_units_sold}, Low stock items: {s.low_stock_products_count}.{top_part}"
+            top_part = _loc(
+                lang,
+                f" Top demanding item: {top.product_name} ({top.units_sold} sold).",
+                f" सबसे ज़्यादा मांग: {top.product_name} ({top.units_sold} बिके)।",
+                f" सर्वाधिक मागणी: {top.product_name} ({top.units_sold} विकले).",
+            )
+        reply = _loc(
+            lang,
+            f"Today's Summary ({s.date}): {s.total_orders} bill(s), Revenue {cur}{s.total_revenue:.0f}, Estimated Profit +{cur}{s.estimated_profit:.0f}, Units sold: {s.total_units_sold}, Low stock: {s.low_stock_products_count}.{top_part}",
+            f"आज का सार ({s.date}): {s.total_orders} बिल, कुल बिक्री {cur}{s.total_revenue:.0f}, अनुमानित मुनाफा +{cur}{s.estimated_profit:.0f}, बिके आइटम: {s.total_units_sold}, कम स्टॉक: {s.low_stock_products_count}।{top_part}",
+            f"आजचा अहवाल ({s.date}): {s.total_orders} बिले, एकूण विक्री {cur}{s.total_revenue:.0f}, अंदाजे नफा +{cur}{s.estimated_profit:.0f}, विकलेल्या वस्तू: {s.total_units_sold}, कमी स्टॉक: {s.low_stock_products_count}.{top_part}",
+        )
+        spoken = _loc(
+            lang,
+            f"Today you made {s.total_orders} bills with sales {s.total_revenue:.0f} and profit {s.estimated_profit:.0f}.{top_part}",
+            f"आज {s.total_orders} बिल बने हैं, कुल बिक्री {s.total_revenue:.0f} और मुनाफा {s.estimated_profit:.0f} रुपये है।",
+            f"आज {s.total_orders} बिले झाली आहेत, एकूण विक्री {s.total_revenue:.0f} आणि नफा {s.estimated_profit:.0f} रुपये आहे.",
         )
         return AssistantCommandOut(
             intent="DAILY_ANALYTICS",
             reply=reply,
-            spoken_reply=(
-                f"Today you made {s.total_orders} bills with revenue {s.total_revenue:.0f} "
-                f"and profit {s.estimated_profit:.0f}.{top_part}"
-            ),
+            spoken_reply=spoken,
             navigate_tab="reports",
             analytics=dash,
-            suggestions=["Show low stock items", "Open billing"],
+            suggestions=[
+                _loc(lang, "Show low stock items", "कम स्टॉक आइटम दिखाओ", "कमी स्टॉक दाखवा"),
+                _loc(lang, "Open billing", "बिलिंग खोलो", "बिलिंग उघडा"),
+            ],
         )
 
     products = await db.products.find({"shop_id": shop_id, "is_active": True}).to_list(length=500)
@@ -388,8 +461,8 @@ async def execute_assistant_command(
 
     # 4. Khata payment or Khata inquiry
     if re.search(r"\b(khata|udhar|jama|due)\b", norm) and not re.search(
-        r"\b(bill|invoice|sell|order|create bill|make bill|issue bill|add bill)\b", norm
-    ):
+        r"\b(bill|invoice|sell|order|create|make|issue)\b", norm
+    ) and not (_match_product(norm, products)[0] is not None and re.search(r"\b(add|restock)\b", norm)):
         matched_cust = _match_customer(norm, customers)
         amt_match = re.search(r"\b(\d+(?:\.\d+)?)\b", norm)
         if matched_cust and amt_match and re.search(r"\b(paid|pay|receive|received|jama|clear)\b", norm):
@@ -398,8 +471,8 @@ async def execute_assistant_command(
                 return AssistantCommandOut(
                     intent="KHATA_PAYMENT",
                     success=False,
-                    reply="Please mention an amount greater than 0 to record payment.",
-                    spoken_reply="Please mention an amount greater than zero.",
+                    reply=_loc(lang, "Enter an amount greater than 0.", "0 से अधिक राशि बताएं।", "0 पेक्षा जास्त रक्कम सांगा."),
+                    spoken_reply=_loc(lang, "Amount must be greater than zero.", "राशि शून्य से अधिक होनी चाहिए।", "रक्कम शून्यापेक्षा जास्त असावी."),
                 )
             pmode = PaymentMode.UPI if "upi" in norm else PaymentMode.CARD if "card" in norm else PaymentMode.CASH
             insights = await record_khata_entry(
@@ -415,11 +488,18 @@ async def execute_assistant_command(
             )
             return AssistantCommandOut(
                 intent="KHATA_PAYMENT",
-                reply=(
-                    f"Recorded {cur}{amount:.0f} Khata payment from {insights.customer.name}. "
-                    f"Updated balance: {cur}{insights.khata_balance:.0f}."
+                reply=_loc(
+                    lang,
+                    f"Recorded {cur}{amount:.0f} Khata payment from {insights.customer.name}. Balance: {cur}{insights.khata_balance:.0f}.",
+                    f"{insights.customer.name} के खाते में {cur}{amount:.0f} जमा किए गए। नया बकाया: {cur}{insights.khata_balance:.0f}।",
+                    f"{insights.customer.name} यांच्या खात्यात {cur}{amount:.0f} जमा केले. नवीन बाकी: {cur}{insights.khata_balance:.0f}.",
                 ),
-                spoken_reply=f"Recorded {amount:.0f} from {insights.customer.name}.",
+                spoken_reply=_loc(
+                    lang,
+                    f"Recorded {amount:.0f} from {insights.customer.name}.",
+                    f"{insights.customer.name} के खाते में {amount:.0f} रुपये जमा हो गए।",
+                    f"{insights.customer.name} यांच्या खात्यात {amount:.0f} रुपये जमा झाले.",
+                ),
                 navigate_tab="customers",
                 mutated=True,
             )
@@ -430,39 +510,60 @@ async def execute_assistant_command(
             summary = _build_customer_summary(matched_cust, shop_orders, khata_docs)
             return AssistantCommandOut(
                 intent="CUSTOMER_SUMMARY",
-                reply=f"{summary.name} has a Khata balance of {cur}{summary.khata_balance:.0f} across {summary.total_orders} bills.",
-                spoken_reply=f"{summary.name} khata balance is {summary.khata_balance:.0f}.",
+                reply=_loc(
+                    lang,
+                    f"{summary.name} has Khata balance {cur}{summary.khata_balance:.0f} ({summary.total_orders} bills).",
+                    f"{summary.name} का खाता बकाया {cur}{summary.khata_balance:.0f} है ({summary.total_orders} बिल)।",
+                    f"{summary.name} यांची खाते बाकी {cur}{summary.khata_balance:.0f} आहे ({summary.total_orders} बिले).",
+                ),
+                spoken_reply=_loc(
+                    lang,
+                    f"{summary.name} khata balance is {summary.khata_balance:.0f}.",
+                    f"{summary.name} का बकाया {summary.khata_balance:.0f} रुपये है।",
+                    f"{summary.name} यांची बाकी {summary.khata_balance:.0f} रुपये आहे.",
+                ),
                 navigate_tab="customers",
             )
-        pending = [
-            _build_customer_summary(c, shop_orders, khata_docs)
-            for c in customers
-        ]
-        pending = [c for c in pending if c.khata_balance > 0]
+        pending = [c for c in (_build_customer_summary(c, shop_orders, khata_docs) for c in customers) if c.khata_balance > 0]
         pending.sort(key=lambda x: x.khata_balance, reverse=True)
         if not pending:
             return AssistantCommandOut(
                 intent="CUSTOMER_SUMMARY",
-                reply="No pending Khata balances right now!",
-                spoken_reply="No pending khata balances.",
+                reply=_loc(lang, "No pending Khata balances right now!", "अभी किसी भी ग्राहक का खाता बकाया नहीं है!", "सध्या कोणाचीही खाते बाकी नाही!"),
+                spoken_reply=_loc(lang, "No pending khata balances.", "कोई बकाया खाता नहीं है।", "कोणतीही खाते बाकी नाही."),
                 navigate_tab="customers",
             )
         top_text = ", ".join(f"{c.name} ({cur}{c.khata_balance:.0f})" for c in pending[:5])
         return AssistantCommandOut(
             intent="CUSTOMER_SUMMARY",
-            reply=f"{len(pending)} customer(s) with pending Khata: {top_text}.",
-            spoken_reply=f"{len(pending)} customers have pending khata.",
+            reply=_loc(
+                lang,
+                f"{len(pending)} customer(s) with pending Khata: {top_text}.",
+                f"{len(pending)} ग्राहकों का खाता बकाया है: {top_text}।",
+                f"{len(pending)} ग्राहकांची खाते बाकी आहे: {top_text}.",
+            ),
+            spoken_reply=_loc(
+                lang,
+                f"{len(pending)} customers have pending khata.",
+                f"{len(pending)} ग्राहकों का खाता बकाया है।",
+                f"{len(pending)} ग्राहकांची खाते बाकी आहे.",
+            ),
             navigate_tab="customers",
         )
 
     # 5. Issue / Create Bill
-    if re.search(r"\b(bill|invoice|sell|becho|order|create bill|make bill|issue bill)\b", norm):
+    if re.search(r"\b(bill|invoice|sell|order|create|make|issue)\b", norm):
         if not products:
             return AssistantCommandOut(
                 intent="CREATE_BILL",
                 success=False,
-                reply="Your shop has no products yet. Add products in Stock first.",
-                spoken_reply="No products found. Please add products first.",
+                reply=_loc(
+                    lang,
+                    "No products in your shop yet. Please add products in Stock first.",
+                    "आपकी दुकान में अभी कोई प्रोडक्ट नहीं है। पहले स्टॉक में प्रोडक्ट जोड़ें।",
+                    "तुमच्या दुकानात अजून वस्तू नाहीत. आधी स्टॉकमध्ये वस्तू जोडा.",
+                ),
+                spoken_reply=_loc(lang, "Please add products first.", "पहले प्रोडक्ट जोड़ें।", "आधी वस्तू जोडा."),
                 navigate_tab="stock",
             )
         cust_id, cust_name, cust_phone = _extract_customer_details(norm, customers)
@@ -472,8 +573,13 @@ async def execute_assistant_command(
             return AssistantCommandOut(
                 intent="CREATE_BILL",
                 success=False,
-                reply=f"I couldn't match a product to bill. Try saying: \"Create bill for 2 {sample}\".",
-                spoken_reply="Please mention the product name and quantity to create a bill.",
+                reply=_loc(
+                    lang,
+                    f"Couldn't match product for bill. Try: \"Create bill for 2 {sample}\".",
+                    f"बिल के लिए प्रोडक्ट नहीं मिला। ऐसे बोलें: \"2 {sample} का बिल बनाओ\"।",
+                    f"बिलासाठी वस्तू सापडली नाही. असे बोला: \"2 {sample} चे बिल बनवा\".",
+                ),
+                spoken_reply=_loc(lang, "Please repeat the product name and quantity.", "कृपया प्रोडक्ट का नाम और संख्या बताएं।", "कृपया वस्तूचे नाव आणि संख्या सांगा."),
                 suggestions=[f"Create bill for 1 {sample}"],
             )
 
@@ -511,24 +617,37 @@ async def execute_assistant_command(
                 navigate_tab="bill",
             )
 
-        due_note = (
-            f" ({cur}{order.due_amount:.0f} added to {order.customer_name}'s Khata)"
-            if order.due_amount > 0
-            else f" via {order.payment_mode.value}"
+        items_str = ", ".join(labels)
+        reply = _loc(
+            lang,
+            f"Bill issued! {order.invoice_number} for {items_str} — Total {cur}{order.total_amount:.0f} ({order.payment_mode.value}).",
+            f"बिल बन गया! {order.invoice_number} ({items_str}) — कुल {cur}{order.total_amount:.0f} ({order.payment_mode.value})।",
+            f"बिल तयार झाले! {order.invoice_number} ({items_str}) — एकूण {cur}{order.total_amount:.0f} ({order.payment_mode.value}).",
         )
-        reply = f"Bill issued! {order.invoice_number} for {', '.join(labels)} — Total {cur}{order.total_amount:.0f}{due_note}."
+        if order.due_amount > 0:
+            reply += _loc(
+                lang,
+                f" Added {cur}{order.due_amount:.0f} to {order.customer_name}'s Khata.",
+                f" {order.customer_name} के खाते में {cur}{order.due_amount:.0f} जोड़े गए।",
+                f" {order.customer_name} यांच्या खात्यात {cur}{order.due_amount:.0f} जोडले.",
+            )
         return AssistantCommandOut(
             intent="CREATE_BILL",
             reply=reply,
-            spoken_reply=f"Bill created for {order.total_amount:.0f}.",
+            spoken_reply=_loc(
+                lang,
+                f"Bill created for {order.total_amount:.0f}.",
+                f"{order.total_amount:.0f} रुपये का बिल बन गया है।",
+                f"{order.total_amount:.0f} रुपयांचे बिल तयार झाले आहे.",
+            ),
             navigate_tab="bill",
             mutated=True,
             order=order,
-            suggestions=["Show today's daily analytics"],
+            suggestions=[_loc(lang, "Show today's daily analytics", "आज की बिक्री और मुनाफा दिखाओ", "आजची विक्री आणि नफा दाखवा")],
         )
 
     # 6. Update selling price
-    if re.search(r"\b(price|rate|kimat)\b", norm):
+    if re.search(r"\b(price|rate)\b", norm):
         nums = re.findall(r"\b(\d+(?:\.\d+)?)\b", norm)
         prod, _ = _match_product(norm, products)
         if prod and nums:
@@ -537,8 +656,8 @@ async def execute_assistant_command(
                 return AssistantCommandOut(
                     intent="UPDATE_PRICE",
                     success=False,
-                    reply="Selling price must be greater than 0.",
-                    spoken_reply="Price must be greater than zero.",
+                    reply=_loc(lang, "Selling price must be greater than 0.", "बिक्री कीमत 0 से अधिक होनी चाहिए।", "विक्री किंमत 0 पेक्षा जास्त असावी."),
+                    spoken_reply=_loc(lang, "Price must be positive.", "कीमत शून्य से अधिक रखें।", "किंमत शून्यापेक्षा जास्त असावी."),
                 )
             updated = await db.products.find_one_and_update(
                 {"_id": prod["_id"], "shop_id": shop_id},
@@ -548,17 +667,27 @@ async def execute_assistant_command(
             out_prod = serialize_product(updated)
             return AssistantCommandOut(
                 intent="UPDATE_PRICE",
-                reply=f"Updated {out_prod.name} selling price to {cur}{out_prod.selling_price:.0f}.",
-                spoken_reply=f"Updated {out_prod.name} price to {out_prod.selling_price:.0f}.",
+                reply=_loc(
+                    lang,
+                    f"Updated {out_prod.name} selling price to {cur}{out_prod.selling_price:.0f}.",
+                    f"{out_prod.name} की कीमत बदलकर {cur}{out_prod.selling_price:.0f} कर दी गई।",
+                    f"{out_prod.name} ची किंमत {cur}{out_prod.selling_price:.0f} केली आहे.",
+                ),
+                spoken_reply=_loc(
+                    lang,
+                    f"Updated {out_prod.name} price to {out_prod.selling_price:.0f}.",
+                    f"{out_prod.name} की नई कीमत {out_prod.selling_price:.0f} रुपये है।",
+                    f"{out_prod.name} ची नवीन किंमत {out_prod.selling_price:.0f} रुपये आहे.",
+                ),
                 navigate_tab="stock",
                 mutated=True,
                 updated_product=out_prod,
             )
 
-    # 7. Stock adjustments (Add / Restock / Reduce / Set stock)
-    is_reduce = bool(re.search(r"\b(reduce|remove|decrease|deduct|minus|kam|ghatao|damage|damaged)\b", norm))
+    # 7. Stock adjustments
+    is_reduce = bool(re.search(r"\b(reduce|remove|decrease|deduct|minus|damage|damaged)\b", norm))
     is_set = bool(re.search(r"\b(set stock|make stock|stock to|stock is)\b", norm))
-    is_add = bool(re.search(r"\b(add|restock|increase|plus|badhao|aaya|stock|received)\b", norm))
+    is_add = bool(re.search(r"\b(add|restock|increase|plus|stock|received)\b", norm))
 
     if is_reduce or is_set or is_add:
         nums = re.findall(r"\b(\d+)\b", norm)
@@ -568,16 +697,26 @@ async def execute_assistant_command(
             return AssistantCommandOut(
                 intent="RESTOCK",
                 success=False,
-                reply=f"Which product should I update? Try: \"Add 15 {sample} to stock\".",
-                spoken_reply="Which product should I update in stock?",
+                reply=_loc(
+                    lang,
+                    f"Which product should I update? Try: \"Add 15 {sample} to stock\".",
+                    f"किस प्रोडक्ट का स्टॉक बदलना है? बोलें: \"15 {sample} स्टॉक में जोड़ो\"।",
+                    f"कोणत्या वस्तूचा स्टॉक बदलायचा? बोला: \"15 {sample} स्टॉकमध्ये वाढवा\".",
+                ),
+                spoken_reply=_loc(lang, "Which product should I update?", "किस प्रोडक्ट का स्टॉक बदलूं?", "कोणत्या वस्तूचा स्टॉक बदलू?"),
                 suggestions=[f"Add 10 {sample} to stock"] if products else [],
             )
         if not nums:
             return AssistantCommandOut(
                 intent="RESTOCK",
                 success=False,
-                reply=f"How many units of {prod['name']}? Try: \"Add 10 {prod['name']} to stock\".",
-                spoken_reply=f"How many units of {prod['name']}?",
+                reply=_loc(
+                    lang,
+                    f"How many units of {prod['name']}? Say: \"Add 10 {prod['name']} to stock\".",
+                    f"{prod['name']} की कितनी संख्या बदलनी है?",
+                    f"{prod['name']} ची किती संख्या बदलायची?",
+                ),
+                spoken_reply=_loc(lang, f"How many units of {prod['name']}?", f"{prod['name']} के कितने पीस?", f"{prod['name']} चे किती नग?"),
             )
 
         qty = int(nums[0])
@@ -591,8 +730,13 @@ async def execute_assistant_command(
                 return AssistantCommandOut(
                     intent="REDUCE_STOCK",
                     success=False,
-                    reply=f"Cannot reduce {qty} from {prod['name']}; only {current_qty} {prod.get('unit', 'pcs')} available.",
-                    spoken_reply=f"Only {current_qty} available for {prod['name']}.",
+                    reply=_loc(
+                        lang,
+                        f"Cannot reduce {qty} from {prod['name']}; only {current_qty} {prod.get('unit', 'pcs')} left.",
+                        f"{prod['name']} में केवल {current_qty} स्टॉक बचा है, {qty} कम नहीं कर सकते।",
+                        f"{prod['name']} चा फक्त {current_qty} स्टॉक शिल्लक आहे, {qty} कमी करता येत नाही.",
+                    ),
+                    spoken_reply=_loc(lang, f"Only {current_qty} available.", f"केवल {current_qty} स्टॉक बचा है।", f"फक्त {current_qty} शिल्लक आहे."),
                 )
             change_qty = -qty
             new_qty = current_qty - qty
@@ -615,15 +759,24 @@ async def execute_assistant_command(
             previous_stock=current_qty,
             new_stock=new_qty,
             movement_type=mtype,
-            note=f"Voice/AI: {raw[:90]}",
+            note=f"Voice/AI ({lang}): {raw[:80]}",
         )
         out_prod = serialize_product(updated)
-        verb = "Reduced" if change_qty < 0 else "Set" if is_set else "Added"
-        reply = f"{verb} stock for {out_prod.name}: {current_qty} -> {new_qty} {out_prod.unit}."
+        reply = _loc(
+            lang,
+            f"Updated {out_prod.name} stock: {current_qty} -> {new_qty} {out_prod.unit}.",
+            f"{out_prod.name} का स्टॉक अपडेट हो गया: {current_qty} -> {new_qty} {out_prod.unit}।",
+            f"{out_prod.name} चा स्टॉक अपडेट झाला: {current_qty} -> {new_qty} {out_prod.unit}.",
+        )
         return AssistantCommandOut(
             intent="REDUCE_STOCK" if change_qty < 0 else "SET_STOCK" if is_set else "RESTOCK",
             reply=reply,
-            spoken_reply=f"{out_prod.name} stock is now {new_qty}.",
+            spoken_reply=_loc(
+                lang,
+                f"{out_prod.name} stock is now {new_qty}.",
+                f"{out_prod.name} का नया स्टॉक {new_qty} है।",
+                f"{out_prod.name} चा नवीन स्टॉक {new_qty} आहे.",
+            ),
             navigate_tab="stock",
             mutated=True,
             updated_product=out_prod,
@@ -632,16 +785,16 @@ async def execute_assistant_command(
     return AssistantCommandOut(
         intent="HELP",
         success=False,
-        reply=(
-            "I didn't catch a shop action in that message. Try saying: "
-            "\"Add 15 Matte Lipstick to stock\", \"Create bill for 2 Matte Lipstick\", "
-            "\"Show daily analytics\", or \"Show low stock items\"."
+        reply=_loc(
+            lang,
+            "Try saying: \"Add 15 Matte Lipstick to stock\", \"Create bill for 2 Matte Lipstick\", or \"Show daily analytics\".",
+            "कृपया ऐसे बोलें: \"15 मैट लिपस्टिक स्टॉक में जोड़ो\", \"2 लिपस्टिक का बिल बनाओ\", या \"आज की बिक्री दिखाओ\"।",
+            "कृपया असे बोला: \"15 मॅट लिपस्टिक स्टॉकमध्ये वाढवा\", \"2 लिपस्टिकचे बिल बनवा\", किंवा \"आजची विक्री दाखवा\".",
         ),
-        spoken_reply="Please say add stock, create bill, or show daily analytics.",
+        spoken_reply=_loc(lang, "Please say add stock, create bill, or show analytics.", "स्टॉक, बिल या बिक्री देखने के लिए बोलें।", "स्टॉक, बिल किंवा विक्री पाहण्यासाठी बोला."),
         suggestions=[
-            "Show today's daily analytics",
-            "Show low stock items",
-            f"Add 10 {products[0]['name']} to stock" if products else "Open stock",
-            f"Create bill for 1 {products[0]['name']}" if products else "Open billing",
+            _loc(lang, "Show today's daily analytics", "आज की बिक्री और मुनाफा दिखाओ", "आजची विक्री आणि नफा दाखवा"),
+            _loc(lang, "Show low stock items", "कम स्टॉक आइटम दिखाओ", "कमी स्टॉक दाखवा"),
+            _loc(lang, f"Add 10 {products[0]['name']} to stock" if products else "Open stock", f"10 {products[0]['name']} स्टॉक में जोड़ो" if products else "स्टॉक खोलो", f"10 {products[0]['name']} स्टॉकमध्ये वाढवा" if products else "स्टॉक उघडा"),
         ],
     )

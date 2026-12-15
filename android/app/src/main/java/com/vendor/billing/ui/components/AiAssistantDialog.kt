@@ -105,8 +105,13 @@ fun AiAssistantDialog(
                                 colors = CardDefaults.cardColors(containerColor = vc.cardBg),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
+                                val emptyHint = when (languageCode.lowercase()) {
+                                    "hi" -> "माइक दबाएं और बोलें: \"20 मैट लिपस्टिक स्टॉक में जोड़ो\", \"प्रिया के लिए 2 लिपस्टिक का बिल बनाओ\", या \"आज की बिक्री और मुनाफा दिखाओ\"।"
+                                    "mr" -> "माइक दाबा आणि बोला: \"20 मॅट लिपस्टिक स्टॉकमध्ये वाढवा\", \"प्रियासाठी 2 लिपस्टिकचे बिल बनवा\", किंवा \"आजची विक्री आणि नफा दाखवा\"."
+                                    else -> "Tap the Mic and say instructions like \"Add 20 Matte Lipstick to stock\", \"Create bill for 2 Lipstick for Priya\", or \"Show today's daily analytics\"."
+                                }
                                 Text(
-                                    text = "Tap the Mic and say instructions like \"Add 20 Matte Lipstick to stock\", \"Create bill for 2 Lipstick for Priya\", or \"Show today's daily analytics\".",
+                                    text = emptyHint,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(12.dp)
                                 )
@@ -145,11 +150,12 @@ fun AiAssistantDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(
-                        "Show today's daily analytics",
-                        "Show low stock items",
-                        "Help"
-                    ).forEach { chip ->
+                    val quickChips = when (languageCode.lowercase()) {
+                        "hi" -> listOf("आज की बिक्री और मुनाफा दिखाओ", "कम स्टॉक आइटम दिखाओ", "मदद")
+                        "mr" -> listOf("आजची विक्री आणि नफा दाखवा", "कमी स्टॉक दाखवा", "मदद")
+                        else -> listOf("Show today's daily analytics", "Show low stock items", "Help")
+                    }
+                    quickChips.forEach { chip ->
                         AssistChip(
                             onClick = { onSendCommand(chip) },
                             label = { Text(chip, style = MaterialTheme.typography.labelSmall) }

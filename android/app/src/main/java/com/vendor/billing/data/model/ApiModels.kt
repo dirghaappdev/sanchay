@@ -314,7 +314,8 @@ data class Campaign(
 )
 
 data class AssistantCommandRequest(
-    val command: String
+    val command: String,
+    val language: String = "en"
 )
 
 data class AssistantCommandResponse(

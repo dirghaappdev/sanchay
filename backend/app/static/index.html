@@ -1562,20 +1562,80 @@
       } catch (_) {}
     }
 
+    const AI_STRINGS = {
+      en: {
+        welcome: (shopName) => `Namaste! I'm Sanchay AI for ${shopName}. Tap the Mic and speak in English, Hindi, or Marathi—I can update stock, issue bills, check Khata, or show daily analytics.`,
+        chips: (p) => ["Show today's daily analytics", "Show low stock items", `Add 15 ${p} to stock`, `Create bill for 1 ${p}`],
+        listening: "Listening (English)... Speak stock, bill, or analytics command",
+        tapStop: "Tap Mic",
+        placeholder: "Speak or type: Add 20 lipstick, Bill 2...",
+        executing: "Executing instruction...",
+        salesLbl: "Today's Sales",
+        profitLbl: "Est. Profit",
+        billsLbl: "Bills / Units",
+        lowLbl: "Low Stock",
+        goBtn: "Go"
+      },
+      hi: {
+        welcome: (shopName) => `नमस्ते! मैं ${shopName} के लिए संचय AI हूँ। माइक दबाएं और हिंदी में बोलें—मैं स्टॉक अपडेट, बिल बनाना, खाता और आज की बिक्री सब कर सकता हूँ।`,
+        chips: (p) => ["आज की बिक्री और मुनाफा दिखाओ", "कम स्टॉक आइटम दिखाओ", `15 ${p} स्टॉक में जोड़ो`, `1 ${p} का बिल बनाओ`],
+        listening: "सुन रहा हूँ (हिन्दी)... स्टॉक, बिल या बिक्री बोलें",
+        tapStop: "माइक दबाएं",
+        placeholder: "बोलें या लिखें: 20 लिपस्टिक स्टॉक में जोड़ो...",
+        executing: "निर्देश पूरा किया जा रहा है...",
+        salesLbl: "आज की बिक्री",
+        profitLbl: "अनुमानित मुनाफा",
+        billsLbl: "बिल / पीस",
+        lowLbl: "कम स्टॉक",
+        goBtn: "भेजें"
+      },
+      mr: {
+        welcome: (shopName) => `नमस्कार! मी ${shopName} साठी संचय AI आहे। माइक दाबा आणि मराठीत बोला—मी स्टॉक अपडेट, बिल बनवणे, खाते आणि आजची विक्री सर्व करू शकतो.`,
+        chips: (p) => ["आजची विक्री आणि नफा दाखवा", "कमी स्टॉक दाखवा", `15 ${p} स्टॉकमध्ये वाढवा`, `1 ${p} चे बिल बनवा`],
+        listening: "ऐकत आहे (मराठी)... स्टॉक, बिल किंवा विक्री बोला",
+        tapStop: "माइक दाबा",
+        placeholder: "बोला किंवा लिहा: 20 लिपस्टिक स्टॉकमध्ये वाढवा...",
+        executing: "सूचना पूर्ण करत आहे...",
+        salesLbl: "आजची विक्री",
+        profitLbl: "अंदाजे नफा",
+        billsLbl: "बिले / नग",
+        lowLbl: "कमी स्टॉक",
+        goBtn: "पाठवा"
+      }
+    };
+
+    function getAiCopy() {
+      return AI_STRINGS[state.lang] || AI_STRINGS.en;
+    }
+
+    function setAiLanguage(langCode) {
+      state.lang = langCode;
+      localStorage.setItem("sanchay_lang", langCode);
+      const copy = getAiCopy();
+      const sampleProd = state.products && state.products[0] ? state.products[0].name : "Matte Lipstick";
+      const shopName = (state.shop && state.shop.shop_name) || "your shop";
+      if (state.aiMessages.length <= 1) {
+        state.aiMessages = [{
+          role: "bot",
+          success: true,
+          text: copy.welcome(shopName),
+          suggestions: copy.chips(sampleProd)
+        }];
+      }
+      render();
+      renderAiAssistantModal();
+    }
+
     function openAiAssistant() {
       state.aiOpen = true;
+      const copy = getAiCopy();
       if (state.aiMessages.length === 0) {
         const sampleProd = state.products && state.products[0] ? state.products[0].name : "Matte Lipstick";
         state.aiMessages.push({
           role: "bot",
           success: true,
-          text: `Namaste! I'm Sanchay AI for ${(state.shop && state.shop.shop_name) || "your shop"}. Tap the Mic and speak—I can update stock, issue bills, check Khata, or show today's analytics.`,
-          suggestions: [
-            "Show today's daily analytics",
-            "Show low stock items",
-            `Add 15 ${sampleProd} to stock`,
-            `Create bill for 1 ${sampleProd}`
-          ]
+          text: copy.welcome((state.shop && state.shop.shop_name) || "your shop"),
+          suggestions: copy.chips(sampleProd)
         });
       }
       renderAiAssistantModal();
@@ -1658,7 +1718,7 @@
       try {
         const res = await api("/api/assistant/command", {
           method: "POST",
-          body: JSON.stringify({ command })
+          body: JSON.stringify({ command, language: state.lang || "en" })
         });
         state.aiMessages.push({
           role: "bot",
@@ -1711,22 +1771,29 @@
         host.classList.add("hidden");
         return;
       }
+      const copy = getAiCopy();
       host.classList.remove("hidden");
       host.innerHTML = `
         <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border shadow-2xl flex flex-col max-h-[85dvh] overflow-hidden" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
-          <div class="px-4 py-3.5 text-white flex items-center justify-between shrink-0" style="background: var(--v-hero);">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center">${SVG.sparkles}</div>
-              <div>
-                <div class="text-sm font-extrabold leading-tight">Sanchay AI Assistant</div>
-                <div class="text-[11px] opacity-90">Voice &amp; text shop automation</div>
+          <div class="px-4 py-3.5 text-white space-y-2.5 shrink-0" style="background: var(--v-hero);">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center">${SVG.sparkles}</div>
+                <div>
+                  <div class="text-sm font-extrabold leading-tight">Sanchay AI Assistant</div>
+                  <div class="text-[11px] opacity-90">English • हिन्दी • मराठी Voice Bot</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="state.aiSpeakReplies = !state.aiSpeakReplies; renderAiAssistantModal();" title="Toggle Voice Replies" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
+                  ${SVG.volume}<span>${state.aiSpeakReplies ? "Voice On" : "Muted"}</span>
+                </button>
+                <button type="button" onclick="closeAiAssistant()" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-xs font-bold cursor-pointer">Close</button>
               </div>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="state.aiSpeakReplies = !state.aiSpeakReplies; renderAiAssistantModal();" title="Toggle Voice Replies" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
-                ${SVG.volume}<span>${state.aiSpeakReplies ? "Voice On" : "Muted"}</span>
-              </button>
-              <button type="button" onclick="closeAiAssistant()" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-xs font-bold cursor-pointer">Close</button>
+              ${[["en", "English"], ["hi", "हिन्दी"], ["mr", "मराठी"]].map(([code, label]) => `
+                <button type="button" onclick="setAiLanguage('${code}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition-all" style="${state.lang === code ? "background: #ffffff; color: var(--v-primary);" : "background: rgba(255,255,255,0.18); color: #ffffff;"}">${label}</button>`).join("")}
             </div>
           </div>
 
@@ -1753,41 +1820,41 @@
                   ${m.analytics ? `
                     <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
                       <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                        <div style="color: var(--v-muted);">Today's Sales</div>
+                        <div style="color: var(--v-muted);">${copy.salesLbl}</div>
                         <div class="text-sm font-extrabold" style="color: var(--v-primary);">${cur()}${Number(m.analytics.daily_summary.total_revenue).toFixed(0)}</div>
                       </div>
                       <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                        <div style="color: var(--v-muted);">Est. Profit</div>
+                        <div style="color: var(--v-muted);">${copy.profitLbl}</div>
                         <div class="text-sm font-extrabold" style="color: var(--v-success);">+${cur()}${Number(m.analytics.daily_summary.estimated_profit).toFixed(0)}</div>
                       </div>
                       <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                        <div style="color: var(--v-muted);">Bills / Units</div>
-                        <div class="font-bold">${m.analytics.daily_summary.total_orders} bills • ${m.analytics.daily_summary.total_units_sold} pcs</div>
+                        <div style="color: var(--v-muted);">${copy.billsLbl}</div>
+                        <div class="font-bold">${m.analytics.daily_summary.total_orders} • ${m.analytics.daily_summary.total_units_sold} pcs</div>
                       </div>
                       <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
-                        <div style="color: var(--v-muted);">Low Stock</div>
-                        <div class="font-bold" style="color: ${m.analytics.daily_summary.low_stock_products_count > 0 ? "var(--v-danger)" : "var(--v-success)"};">${m.analytics.daily_summary.low_stock_products_count} items</div>
+                        <div style="color: var(--v-muted);">${copy.lowLbl}</div>
+                        <div class="font-bold" style="color: ${m.analytics.daily_summary.low_stock_products_count > 0 ? "var(--v-danger)" : "var(--v-success)"};">${m.analytics.daily_summary.low_stock_products_count}</div>
                       </div>
                     </div>` : ""}
                   ${m.navigate_tab ? `
-                    <button type="button" onclick="state.activeTab='${m.navigate_tab}'; closeAiAssistant(); render();" class="mt-2 text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View ${m.navigate_tab.toUpperCase()} Screen →</button>` : ""}
+                    <button type="button" onclick="state.activeTab='${m.navigate_tab}'; closeAiAssistant(); render();" class="mt-2 text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View ${m.navigate_tab.toUpperCase()} →</button>` : ""}
                 </div>
                 ${(m.suggestions && m.suggestions.length) ? `
                   <div class="flex flex-wrap gap-1.5">
                     ${m.suggestions.map(s => `<button type="button" onclick="sendAiCommand('${escapeHtml(s).replace(/'/g, "\\'")}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">${escapeHtml(s)}</button>`).join("")}
                   </div>` : ""}
               </div>`).join("")}
-            ${state.aiBusy ? `<div class="text-xs font-semibold px-3 py-2 rounded-xl border inline-flex items-center gap-2" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);"><span class="loader-dot"></span><span>Executing instruction...</span></div>` : ""}
+            ${state.aiBusy ? `<div class="text-xs font-semibold px-3 py-2 rounded-xl border inline-flex items-center gap-2" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);"><span class="loader-dot"></span><span>${copy.executing}</span></div>` : ""}
           </div>
 
           <form onsubmit="event.preventDefault(); sendAiCommand();" class="p-3 border-t space-y-2 shrink-0" style="background: var(--v-card); border-color: var(--v-border);">
-            ${state.aiListening ? `<div class="text-xs font-bold px-3 py-1.5 rounded-xl text-white flex items-center justify-between animate-pulse" style="background: var(--v-danger);"><span>Listening... Speak stock, bill, or analytics command</span><span>Tap Mic to send</span></div>` : ""}
+            ${state.aiListening ? `<div class="text-xs font-bold px-3 py-1.5 rounded-xl text-white flex items-center justify-between animate-pulse" style="background: var(--v-danger);"><span>${copy.listening}</span><span>${copy.tapStop}</span></div>` : ""}
             <div class="flex items-center gap-2">
               <button type="button" onclick="toggleAiVoice()" title="Speak Command" class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 cursor-pointer shadow-sm ${state.aiListening ? "animate-pulse" : ""}" style="background: ${state.aiListening ? "var(--v-danger)" : "var(--v-hero)"};">
                 ${SVG.mic}
               </button>
-              <input id="aiCommandInput" type="text" value="${escapeHtml(state.aiDraft)}" oninput="state.aiDraft = this.value;" placeholder="Speak or type: Add 20 lipstick, Bill 2..." class="flex-1 text-xs px-3 py-3 rounded-2xl border outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
-              <button type="submit" ${state.aiBusy ? "disabled" : ""} class="px-3.5 h-11 rounded-2xl text-xs font-bold text-white cursor-pointer shrink-0 disabled:opacity-50" style="background: var(--v-primary);">Go</button>
+              <input id="aiCommandInput" type="text" value="${escapeHtml(state.aiDraft)}" oninput="state.aiDraft = this.value;" placeholder="${copy.placeholder}" class="flex-1 text-xs px-3 py-3 rounded-2xl border outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+              <button type="submit" ${state.aiBusy ? "disabled" : ""} class="px-3.5 h-11 rounded-2xl text-xs font-bold text-white cursor-pointer shrink-0 disabled:opacity-50" style="background: var(--v-primary);">${copy.goBtn}</button>
             </div>
           </form>
         </div>`;

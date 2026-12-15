@@ -460,6 +460,7 @@ class CampaignOut(BaseModel):
 
 class AssistantCommandRequest(BaseModel):
     command: str = Field(..., min_length=1, max_length=600)
+    language: Literal["en", "hi", "mr"] = "en"
 
 
 class AssistantCommandOut(BaseModel):

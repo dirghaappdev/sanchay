@@ -441,7 +441,7 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
         if (clean.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isAiBusy = true, errorMessage = null) }
-            runCatching { repository.sendAssistantCommand(clean) }
+            runCatching { repository.sendAssistantCommand(clean, _uiState.value.language.code) }
                 .onSuccess { res ->
                     _uiState.update {
                         it.copy(
