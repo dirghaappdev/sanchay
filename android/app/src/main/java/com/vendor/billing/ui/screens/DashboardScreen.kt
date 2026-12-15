@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.AnalyticsDashboard
+import com.vendor.billing.ui.components.ShopThemedLoader
 import com.vendor.billing.ui.i18n.AppStrings
 import com.vendor.billing.ui.theme.LocalVendorColors
 import java.util.Locale
@@ -41,6 +42,8 @@ import java.util.Locale
 fun DashboardScreen(
     dashboard: AnalyticsDashboard?,
     strings: AppStrings,
+    shopType: String? = null,
+    shopName: String? = null,
     onQuickNewBill: () -> Unit,
     onQuickManageStock: () -> Unit,
     onQuickRestock: (productId: String) -> Unit
@@ -85,16 +88,11 @@ fun DashboardScreen(
 
         if (dashboard == null) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = vc.cardBg)
-                ) {
-                    Text(
-                        text = strings.loadingText,
-                        modifier = Modifier.padding(20.dp),
-                        color = vc.mutedText
-                    )
-                }
+                ShopThemedLoader(
+                    shopType = shopType,
+                    headline = "Opening ${shopName ?: "your shop"} counter",
+                    subtitle = "Preparing today's bills, stock & profit"
+                )
             }
             return@LazyColumn
         }

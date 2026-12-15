@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import com.vendor.billing.ui.components.ShopThemedLoader
 import com.vendor.billing.ui.i18n.AppLanguage
 import com.vendor.billing.ui.i18n.stringsFor
 import com.vendor.billing.ui.model.ShopCategoryCatalog
@@ -146,8 +147,12 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 text = "Smart Billing, Stock & Daily Insights",
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(modifier = Modifier.height(22.dp))
-            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+            Spacer(modifier = Modifier.height(20.dp))
+            ShopThemedLoader(
+                shopType = state.shop?.shopType,
+                headline = "Opening your shop counter",
+                subtitle = "Arranging products, bills & khata"
+            )
         }
         return
     }
@@ -298,6 +303,8 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 0 -> DashboardScreen(
                     dashboard = state.dashboard,
                     strings = strings,
+                    shopType = shop.shopType,
+                    shopName = shop.shopName,
                     onQuickNewBill = { selectedTab = 2 },
                     onQuickManageStock = { selectedTab = 1 },
                     onQuickRestock = { pid ->
@@ -345,7 +352,9 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 else -> AnalyticsScreen(
                     dashboard = state.dashboard,
                     stockMovements = state.stockMovements,
-                    strings = strings
+                    strings = strings,
+                    shopType = shop.shopType,
+                    shopName = shop.shopName
                 )
             }
         }

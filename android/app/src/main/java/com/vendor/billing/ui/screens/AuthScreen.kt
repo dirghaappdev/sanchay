@@ -147,27 +147,42 @@ fun AuthScreen(
                     )
                 }
                 Column {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Made for Smart Shops",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Sanchay",
                         color = Color.White,
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Smart Billing, Stock & Daily Insights",
-                        color = Color.White.copy(alpha = 0.9f),
+                        text = if (isSignupMode) "Start your free digital shop counter today" else "Fast Billing • Live Stock • Digital Khata",
+                        color = Color.White.copy(alpha = 0.92f),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = vc.cardBg),
-            shape = RoundedCornerShape(20.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -383,7 +398,7 @@ fun AuthScreen(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
                     } else {
                         Text(
-                            text = if (isSignupMode) "Sign Up & Setup Shop" else "Login to Shop",
+                            text = if (isSignupMode) "Create Shop Account →" else "Login to My Shop →",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -396,10 +411,11 @@ fun AuthScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("WhatsApp Bills" to "Fast Billing", "Low Stock" to "Auto Reorder", "Customers" to "Offers & Insights").forEach { (sub, title) ->
+            listOf("Instant Bills" to "PDF & WhatsApp", "Auto Reorder" to "Khata & Alerts", "Cloud Synced" to "100% Safe").forEach { (sub, title) ->
                 Card(
                     modifier = Modifier.weight(1f),
                     colors = CardDefaults.cardColors(containerColor = vc.cardBg),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
@@ -408,7 +424,12 @@ fun AuthScreen(
                             .padding(vertical = 10.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                         Text(sub, style = MaterialTheme.typography.labelSmall, color = vc.mutedText)
                     }
                 }

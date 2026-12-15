@@ -93,6 +93,51 @@
     .splash-logo-anim {
       animation: splashFloat 1.8s ease-in-out infinite;
     }
+    @keyframes shopMarquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .shop-marquee-track {
+      display: flex;
+      width: max-content;
+      animation: shopMarquee 13s linear infinite;
+    }
+    @keyframes tileBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .shop-tile-bob {
+      animation: tileBob 2s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 80%, 100% { transform: scale(0.65) translateY(0px); opacity: 0.4; }
+      40% { transform: scale(1.15) translateY(-4px); opacity: 1; }
+    }
+    .loader-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--v-primary);
+      animation: dotPulse 1.2s ease-in-out infinite;
+    }
+    .auth-backdrop {
+      background:
+        radial-gradient(circle at 12% 14%, color-mix(in srgb, var(--v-primary) 16%, transparent), transparent 44%),
+        radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--v-secondary) 16%, transparent), transparent 46%),
+        var(--v-bg);
+    }
+    .auth-glass-card {
+      box-shadow: 0 22px 44px -18px rgba(15, 23, 42, 0.16);
+    }
+    .auth-field-wrap {
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .auth-field-wrap:focus-within,
+    .auth-pin-box:focus {
+      border-color: var(--v-primary) !important;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--v-primary) 18%, transparent);
+    }
   </style>
 </head>
 <body class="m-0 p-0 antialiased">
@@ -118,6 +163,7 @@
       edit: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
       search: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>`,
       user: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      phone: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path stroke-linecap="round" d="M11 18h2"/></svg>`,
       lock: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>`,
       eye: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`,
       eyeOff: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6A2 2 0 0013.4 13.4M9.9 5.1A9.8 9.8 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.3M6.6 6.6C3.9 8.5 2 12 2 12s3.6 7 10 7a9.7 9.7 0 004.3-1"/></svg>`,
@@ -1426,17 +1472,86 @@
       });
     }
 
-    function renderSplashScreen() {
+    const SHOP_LOADER_THEMES = {
+      cosmetic: [
+        { label: "Lipstick", bg: "linear-gradient(135deg,#fce7f3,#fbcfe8)", color: "#be185d", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 12h6v8H9z"/><path d="M10 12V7l4-3v8"/><path d="M8 20h8"/></svg>` },
+        { label: "Perfume", bg: "linear-gradient(135deg,#ede9fe,#ddd6fe)", color: "#6d28d9", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="6" y="9" width="12" height="11" rx="3"/><path d="M10 9V6h4v3M12 6V4M9 4h6"/></svg>` },
+        { label: "Gift Box", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", color: "#b45309", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7c-1.5-2.5-5-2.5-5 0s3.5 0 5 0zm0 0c1.5-2.5 5-2.5 5 0s-3.5 0-5 0z"/></svg>` },
+        { label: "Skincare", bg: "linear-gradient(135deg,#ffe4e6,#fecdd3)", color: "#e11d48", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="13" r="6"/><path d="M12 7V4m-3 1l6-1"/></svg>` }
+      ],
+      kirana: [
+        { label: "Grains", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", color: "#b45309", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M7 10a5 5 0 0110 0v9a2 2 0 01-2 2H9a2 2 0 01-2-2v-9z"/><path d="M9 6l1-3h4l1 3"/></svg>` },
+        { label: "Oil & Ghee", bg: "linear-gradient(135deg,#d1fae5,#a7f3d0)", color: "#047857", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 3h6v3l2 4v9a2 2 0 01-2 2H9a2 2 0 01-2-2v-9l2-4V3z"/><path d="M10 14h4"/></svg>` },
+        { label: "Dairy", bg: "linear-gradient(135deg,#e0f2fe,#bae6fd)", color: "#0369a1", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 7l4-4 4 4v13H8V7zM8 11h8"/></svg>` },
+        { label: "Basket", bg: "linear-gradient(135deg,#dcfce7,#bbf7d0)", color: "#15803d", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 10h14l-1.5 9h-11L5 10zM9 10l3-5 3 5"/></svg>` }
+      ],
+      pharmacy: [
+        { label: "Tablets", bg: "linear-gradient(135deg,#ccfbf1,#99f6e4)", color: "#0f766e", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M10 10l4 4"/></svg>` },
+        { label: "Syrups", bg: "linear-gradient(135deg,#e0f2fe,#bae6fd)", color: "#0369a1", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 4h6v3l2 3v9a2 2 0 01-2 2H9a2 2 0 01-2-2v-9l2-3V4z"/><path d="M12 12v4m-2-2h4"/></svg>` },
+        { label: "First Aid", bg: "linear-gradient(135deg,#ffe4e6,#fecdd3)", color: "#be123c", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M12 11v5m-2.5-2.5h5"/></svg>` },
+        { label: "Wellness", bg: "linear-gradient(135deg,#d1fae5,#a7f3d0)", color: "#047857", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/></svg>` }
+      ],
+      electronics: [
+        { label: "Mobiles", bg: "linear-gradient(135deg,#e0e7ff,#c7d2fe)", color: "#4338ca", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>` },
+        { label: "Audio", bg: "linear-gradient(135deg,#cffafe,#a5f3fc)", color: "#0e7490", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 13a8 8 0 0116 0v5a2 2 0 01-2 2h-1v-6h3M4 13v5a2 2 0 002 2h1v-6H4"/></svg>` },
+        { label: "Chargers", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", color: "#b45309", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>` },
+        { label: "Gadgets", bg: "linear-gradient(135deg,#ede9fe,#ddd6fe)", color: "#6d28d9", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3"/></svg>` }
+      ],
+      clothing: [
+        { label: "Apparel", bg: "linear-gradient(135deg,#fce7f3,#fbcfe8)", color: "#be185d", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 4l4 2 4-2 5 3-2 4-3-1v10H8V10l-3 1-2-4 5-3z"/></svg>` },
+        { label: "Fashion", bg: "linear-gradient(135deg,#ede9fe,#ddd6fe)", color: "#6d28d9", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 016 0v2"/></svg>` },
+        { label: "Footwear", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", color: "#b45309", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 16c4 0 6-6 6-8l4 3c2 2 5 2 8 3v4H3v-2z"/></svg>` },
+        { label: "Gifts", bg: "linear-gradient(135deg,#ffe4e6,#fecdd3)", color: "#e11d48", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7"/></svg>` }
+      ],
+      stationery: [
+        { label: "Notebooks", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", color: "#b45309", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg>` },
+        { label: "Pens", bg: "linear-gradient(135deg,#e0e7ff,#c7d2fe)", color: "#4338ca", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 19l7-7 2 2-7 7H12v-2zM14 5l5 5-8 8-5-5 8-8z"/></svg>` },
+        { label: "Books", bg: "linear-gradient(135deg,#ccfbf1,#99f6e4)", color: "#0f766e", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h5v16H6a2 2 0 00-2 2V5zM20 5a2 2 0 00-2-2h-5v16h5a2 2 0 012 2V5z"/></svg>` },
+        { label: "Art Craft", bg: "linear-gradient(135deg,#fce7f3,#fbcfe8)", color: "#be185d", icon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="14" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="14" r="1.2" fill="currentColor"/></svg>` }
+      ]
+    };
+
+    function renderShopLoader(headline, subtitle) {
+      const cfg = getShopProfileConfig();
+      const tiles = SHOP_LOADER_THEMES[cfg.id] || SHOP_LOADER_THEMES.cosmetic;
+      const looped = [...tiles, ...tiles];
       return `
-        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-4">
-          <div class="splash-logo-anim w-28 h-28 rounded-3xl bg-white p-2 shadow-2xl border flex items-center justify-center mb-5" style="border-color: var(--v-border);">
+        <div class="rounded-3xl p-5 border text-center space-y-4 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
+          <div class="overflow-hidden rounded-2xl py-3 border relative" style="background: var(--v-subcard); border-color: var(--v-border);">
+            <div class="shop-marquee-track gap-3 px-2">
+              ${looped.map((tile, idx) => `
+                <div class="shop-tile-bob shrink-0 w-20 rounded-2xl p-2.5 border flex flex-col items-center justify-center gap-1.5 shadow-sm" style="background: ${tile.bg}; color: ${tile.color}; border-color: rgba(255,255,255,0.65); animation-delay: ${(idx % 4) * 0.25}s;">
+                  ${tile.icon}
+                  <span class="text-[10px] font-extrabold tracking-tight">${tile.label}</span>
+                </div>`).join("")}
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-center gap-1.5">
+              <span class="loader-dot" style="animation-delay: 0s;"></span>
+              <span class="loader-dot" style="animation-delay: 0.18s;"></span>
+              <span class="loader-dot" style="animation-delay: 0.36s;"></span>
+            </div>
+            <div class="text-sm font-extrabold" style="color: var(--v-text);">${escapeHtml(headline)}</div>
+            <p class="text-xs" style="color: var(--v-muted);">${escapeHtml(subtitle || `${cfg.label} • Ready in a moment`)}</p>
+          </div>
+        </div>`;
+    }
+
+    function renderSplashScreen() {
+      const shopTitle = (state.shop && state.shop.shop_name) ? state.shop.shop_name : "Sanchay";
+      const cfg = getShopProfileConfig();
+      return `
+        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-4 space-y-5">
+          <div class="splash-logo-anim w-24 h-24 rounded-3xl bg-white p-2 shadow-2xl border flex items-center justify-center" style="border-color: var(--v-border);">
             <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-2xl" />
           </div>
-          <h1 class="text-3xl font-extrabold tracking-tight" style="color: var(--v-primary);">Sanchay</h1>
-          <p class="text-xs font-medium mt-1" style="color: var(--v-muted);">Smart Billing, Stock &amp; Daily Insights</p>
-          <div class="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold shadow-sm" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">
-            <span class="w-2.5 h-2.5 rounded-full animate-ping" style="background: var(--v-primary);"></span>
-            <span>Opening your shop...</span>
+          <div>
+            <h1 class="text-3xl font-extrabold tracking-tight" style="color: var(--v-primary);">${escapeHtml(shopTitle)}</h1>
+            <p class="text-xs font-medium mt-1" style="color: var(--v-muted);">Smart Billing, Stock &amp; Daily Insights</p>
+          </div>
+          <div class="w-full max-w-sm">
+            ${renderShopLoader("Opening your shop counter", `${cfg.label} • Arranging products & bills`)}
           </div>
         </div>`;
     }
@@ -1446,42 +1561,63 @@
       const errs = state.authFieldErrors || {};
       const digits = state.authPinDigits || ["", "", "", "", "", ""];
       return `
-        <div class="w-full space-y-3.5 py-2">
-          <div class="rounded-3xl p-5 text-white shadow-lg flex items-center gap-4" style="background: var(--v-hero);">
-            <div class="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-md">
-              <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-xl" />
+        <div class="w-full space-y-4 py-2">
+          <div class="flex items-center justify-between px-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold shadow-xs" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">
+              <span class="w-2 h-2 rounded-full" style="background: var(--v-primary);"></span>
+              <span>Sanchay Retail Suite</span>
             </div>
-            <div>
-              <h1 class="text-xl font-extrabold leading-tight tracking-tight">Sanchay</h1>
-              <p class="text-xs opacity-95 mt-0.5">Smart Billing, Stock &amp; Daily Insights</p>
-              <p class="text-[11px] opacity-85 mt-1">${isSignup ? "Create your free shop account in 30 seconds" : "Welcome back — manage bills, stock &amp; customers"}</p>
+            <div class="flex items-center gap-1.5">
+              ${PALETTES.map(p => `<button type="button" onclick="setPalette('${p.id}')" title="${p.label}" class="w-4 h-4 rounded-full cursor-pointer transition-transform ${state.palette === p.id ? "scale-125 ring-2 ring-offset-1" : "opacity-75 hover:opacity-100"}" style="background: ${p.swatch};"></button>`).join("")}
+              <button type="button" onclick="toggleDark()" title="Light / Dark Theme" class="ml-1 w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">${state.darkMode ? SVG.sun : SVG.moon}</button>
             </div>
           </div>
-          ${renderBanner()}
-          <form id="authForm" onsubmit="handleAuthSubmit(event)" novalidate class="rounded-3xl p-5 border space-y-3.5 shadow-md" style="background: var(--v-card); border-color: var(--v-border);">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='login'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${!isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Login</button>
-              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='signup'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="${isSignup ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-subcard); border-color: var(--v-border);"}">Create Account</button>
+
+          <div class="rounded-3xl p-5 text-white shadow-xl relative overflow-hidden flex items-center gap-4" style="background: var(--v-hero);">
+            <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 pointer-events-none"></div>
+            <div class="absolute -left-4 -bottom-8 w-24 h-24 rounded-full bg-white/10 pointer-events-none"></div>
+            <div class="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-lg ring-4 ring-white/25 relative z-10">
+              <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-xl" />
             </div>
+            <div class="relative z-10">
+              <div class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 backdrop-blur-xs mb-1">Made for Smart Shops</div>
+              <h1 class="text-2xl font-extrabold leading-tight tracking-tight">Sanchay</h1>
+              <p class="text-xs opacity-95 mt-0.5">${isSignup ? "Start your free digital shop counter today" : "Welcome back — fast bills, live stock &amp; khata"}</p>
+            </div>
+          </div>
+
+          ${renderBanner()}
+
+          <form id="authForm" onsubmit="handleAuthSubmit(event)" novalidate class="auth-glass-card rounded-3xl p-5 border space-y-4" style="background: var(--v-card); border-color: var(--v-border);">
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='login'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl cursor-pointer transition-all" style="${!isSignup ? "background: var(--v-hero); color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.12);" : "background: transparent; color: var(--v-muted);"}">Login</button>
+              <button type="button" onclick="syncAuthDraftFromDom(); state.authMode='signup'; state.authFieldErrors={}; state.errorMsg=''; render();" class="text-xs font-bold py-2.5 rounded-xl cursor-pointer transition-all" style="${isSignup ? "background: var(--v-hero); color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.12);" : "background: transparent; color: var(--v-muted);"}">Create Account</button>
+            </div>
+
             ${isSignup ? `
               <div class="space-y-1 auth-field-block">
                 <label class="block text-xs font-semibold" style="color: ${errs.fullName ? "var(--v-danger)" : "var(--v-muted)"};">Full Name *</label>
-                <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.fullName ? "var(--v-danger)" : "var(--v-border)"};">
-                  <span style="color: ${errs.fullName ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.user}</span>
-                  <input id="authFullNameInput" name="fullName" value="${escapeHtml(state.authFullName)}" oninput="state.authFullName = this.value; clearAuthFieldError('fullName', this);" placeholder="Enter your full name" class="w-full text-sm bg-transparent outline-none" />
+                <div class="auth-field-wrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.fullName ? "var(--v-danger)" : "var(--v-border)"};">
+                  <span style="color: ${errs.fullName ? "var(--v-danger)" : "var(--v-primary)"};">${SVG.user}</span>
+                  <input id="authFullNameInput" name="fullName" value="${escapeHtml(state.authFullName)}" oninput="state.authFullName = this.value; clearAuthFieldError('fullName', this);" placeholder="Enter shop owner name" class="w-full text-sm bg-transparent outline-none" />
                 </div>
                 ${errs.fullName ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.fullName)}</p>` : ""}
               </div>` : ""}
+
             <div class="space-y-1 auth-field-block">
               <label class="block text-xs font-semibold" style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">10-Digit Mobile Number *</label>
-              <div class="auth-field-wrap flex items-center gap-2 px-3 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.identifier ? "var(--v-danger)" : "var(--v-border)"};">
-                <span style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-muted)"};">${SVG.user}</span>
-                <input id="authIdentifierInput" name="identifier" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(state.authIdentifier)}" oninput="state.authIdentifier = enforceTenDigits(this); clearAuthFieldError('identifier', this);" placeholder="Enter 10-digit mobile number" class="w-full text-sm bg-transparent outline-none tracking-wide" />
+              <div class="auth-field-wrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: ${errs.identifier ? "var(--v-danger)" : "var(--v-border)"};">
+                <span style="color: ${errs.identifier ? "var(--v-danger)" : "var(--v-primary)"};">${SVG.phone}</span>
+                <input id="authIdentifierInput" name="identifier" type="tel" inputmode="numeric" maxlength="10" value="${escapeHtml(state.authIdentifier)}" oninput="state.authIdentifier = enforceTenDigits(this); clearAuthFieldError('identifier', this);" placeholder="Enter 10-digit mobile number" class="w-full text-sm font-medium bg-transparent outline-none tracking-wider" />
               </div>
-              ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter 10 digits only (no country code or email).</p>`}
+              ${errs.identifier ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.identifier)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter 10 digits only (numbers 0-9).</p>`}
             </div>
+
             <div class="space-y-1.5 auth-field-block">
-              <label class="block text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">6-Digit PIN *</label>
+              <label class="flex items-center gap-1.5 text-xs font-semibold" style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-muted)"};">
+                <span style="color: ${errs.pin ? "var(--v-danger)" : "var(--v-primary)"};">${SVG.lock}</span>
+                <span>6-Digit PIN *</span>
+              </label>
               <div class="flex items-center gap-2">
                 <div class="flex items-center gap-1 sm:gap-1.5">
                   ${[0, 1, 2, 3, 4, 5].map(idx => `
@@ -1497,30 +1633,32 @@
                       onkeydown="handlePinBoxKey(${idx}, event, this)"
                       onpaste="handlePinBoxPaste(event)"
                       onfocus="this.select()"
-                      class="auth-pin-box w-8 sm:w-9 h-9 text-center text-sm font-extrabold rounded-lg border outline-none"
-                      style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : "var(--v-border)"}; color: var(--v-text);"
+                      class="auth-pin-box w-8 sm:w-9 h-9 text-center text-sm font-extrabold rounded-lg border outline-none transition-all"
+                      style="background: var(--v-subcard); border-color: ${errs.pin ? "var(--v-danger)" : (digits[idx] ? "var(--v-primary)" : "var(--v-border)")}; color: var(--v-text);"
                     />`).join("")}
                 </div>
-                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="inline-flex items-center justify-center gap-1 px-2.5 h-9 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${state.showPassword ? SVG.eyeOff : SVG.eye}<span>${state.showPassword ? "Hide PIN" : "Show PIN"}</span></button>
+                <button type="button" onclick="toggleAuthPinVisibility()" title="Show/Hide PIN" class="inline-flex items-center justify-center gap-1 px-2.5 h-9 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 transition-colors" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${state.showPassword ? SVG.eyeOff : SVG.eye}<span>${state.showPassword ? "Hide" : "Show PIN"}</span></button>
               </div>
-              ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Enter your compulsory 6-digit PIN.</p>`}
+              ${errs.pin ? `<p class="auth-field-err text-[11px] font-semibold" style="color: var(--v-danger);">${escapeHtml(errs.pin)}</p>` : `<p class="text-[11px]" style="color: var(--v-muted);">Compulsory 6-digit security PIN.</p>`}
             </div>
-            <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer shadow-sm" style="background: var(--v-primary); color: var(--v-primary-fg);">
-              ${state.loading ? "Please wait..." : (isSignup ? "Sign Up & Setup Shop" : "Login to Shop")}
+
+            <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-extrabold text-white cursor-pointer shadow-lg transition-transform active:scale-[0.99]" style="background: var(--v-hero);">
+              ${state.loading ? "Opening Counter..." : (isSignup ? "Create Shop Account →" : "Login to My Shop →")}
             </button>
           </form>
+
           <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
-              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Fast Billing</div>
-              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">WhatsApp Bills</div>
+            <div class="rounded-2xl p-2.5 border shadow-xs" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-extrabold" style="color: var(--v-primary);">PDF &amp; WhatsApp</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Instant Bills</div>
             </div>
-            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
-              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Auto Reorder</div>
-              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Low Stock List</div>
+            <div class="rounded-2xl p-2.5 border shadow-xs" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-extrabold" style="color: var(--v-primary);">Khata &amp; Alerts</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Auto Reorder</div>
             </div>
-            <div class="rounded-2xl p-2.5 border" style="background: var(--v-card); border-color: var(--v-border);">
-              <div class="text-[11px] font-bold" style="color: var(--v-primary);">Customers</div>
-              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Offers &amp; Insights</div>
+            <div class="rounded-2xl p-2.5 border shadow-xs" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="text-[11px] font-extrabold" style="color: var(--v-primary);">100% Safe</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--v-muted);">Cloud Synced</div>
             </div>
           </div>
         </div>`;
@@ -1637,7 +1775,7 @@
 
     function renderHome() {
       const L = t(), d = state.dashboard;
-      if (!d) return `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border);">Loading live data from backend...</div>`;
+      if (!d) return renderShopLoader(`Opening ${(state.shop && state.shop.shop_name) || "your shop"} counter`, "Preparing today's bills, stock & profit");
       const s = d.daily_summary;
       return `
         <div class="grid grid-cols-2 gap-2.5">
@@ -2072,7 +2210,7 @@
 
     function renderReports() {
       const L = t(), d = state.dashboard;
-      if (!d) return `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border);">Loading analytics...</div>`;
+      if (!d) return renderShopLoader(`Preparing ${(state.shop && state.shop.shop_name) || "shop"} insights`, "Crunching top-selling products & 7-day trend");
       const maxUnits = Math.max(1, ...d.top_demanding_products.map(x => x.units_sold));
       const maxRev = Math.max(1, ...d.revenue_trend.map(x => x.revenue));
       return `
@@ -2119,14 +2257,14 @@
       const prevBillCatScroll = prevBillBar ? prevBillBar.scrollLeft : 0;
 
       if (state.showSplash) {
-        rootEl.className = "min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
+        rootEl.className = "auth-backdrop min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
         shell.className = "w-full max-w-md mx-auto transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderSplashScreen();
         return;
       }
       if (!state.token || !state.user) {
-        rootEl.className = "min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
+        rootEl.className = "auth-backdrop min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
         shell.className = "w-full max-w-md mx-auto my-auto space-y-3 transition-all";
         lastRenderedTab = null;
         shell.innerHTML = renderAuthScreen();

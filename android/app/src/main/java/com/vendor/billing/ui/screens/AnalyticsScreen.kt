@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vendor.billing.data.model.AnalyticsDashboard
 import com.vendor.billing.data.model.StockMovement
+import com.vendor.billing.ui.components.ShopThemedLoader
 import com.vendor.billing.ui.i18n.AppStrings
 import com.vendor.billing.ui.theme.LocalVendorColors
 import java.util.Locale
@@ -31,7 +32,9 @@ import java.util.Locale
 fun AnalyticsScreen(
     dashboard: AnalyticsDashboard?,
     stockMovements: List<StockMovement>,
-    strings: AppStrings
+    strings: AppStrings,
+    shopType: String? = null,
+    shopName: String? = null
 ) {
     val vc = LocalVendorColors.current
 
@@ -46,7 +49,13 @@ fun AnalyticsScreen(
         }
 
         if (dashboard == null) {
-            item { Text(strings.loadingText, color = vc.mutedText) }
+            item {
+                ShopThemedLoader(
+                    shopType = shopType,
+                    headline = "Preparing ${shopName ?: "shop"} insights",
+                    subtitle = "Ranking top-selling items & 7-day demand"
+                )
+            }
             return@LazyColumn
         }
 
