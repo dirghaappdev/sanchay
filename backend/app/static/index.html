@@ -349,7 +349,7 @@
     const DEFAULT_API = IS_GH_PAGES
       ? "https://sanchay-billing-api.onrender.com"
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
-    const LOGO_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-logo.jpg" : "/sanchay-logo.jpg";
+    const LOGO_URL = IS_GH_PAGES ? "./sanchay-logo.jpg" : "/sanchay-logo.jpg";
 
     const state = {
       apiBase: DEFAULT_API,
@@ -491,7 +491,26 @@
       const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
       if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
       const base = state.apiBase.replace(/\/+$/, "");
-      const res = await fetch(`${base}${path}`, { ...options, headers });
+      const maxRetries = options.retryWake ? 6 : 1;
+      let res = null;
+      let lastErr = null;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          res = await fetch(`${base}${path}`, { ...options, headers });
+          if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, 2500));
+            continue;
+          }
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, 2500));
+            continue;
+          }
+          throw lastErr;
+        }
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         let msg = `Request failed (${res.status})`;
@@ -655,6 +674,7 @@
       const minSplashDelay = new Promise(resolve => setTimeout(resolve, 1100));
       render();
       if (!state.token) {
+        try { fetch(`${state.apiBase.replace(/\/+$/, "")}/health`, { mode: "cors" }).catch(() => {}); } catch (_) {}
         await minSplashDelay;
         state.showSplash = false;
         render();
@@ -662,7 +682,7 @@
       }
       state.loading = true;
       try {
-        const [auth] = await Promise.all([api("/api/auth/me"), minSplashDelay]);
+        const [auth] = await Promise.all([api("/api/auth/me", { retryWake: true }), minSplashDelay]);
         state.user = auth.user;
         state.shop = auth.shop;
         if (state.shop && state.shop.theme_palette) {
@@ -737,7 +757,7 @@
           ? { full_name: cleanName, identifier: idCheck.value, password }
           : { identifier: idCheck.value, password };
         const path = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
-        const auth = await api(path, { method: "POST", body: JSON.stringify(payload) });
+        const auth = await api(path, { method: "POST", body: JSON.stringify(payload), retryWake: true });
         state.token = auth.access_token;
         localStorage.setItem("sanchay_token", auth.access_token);
         state.user = auth.user;
