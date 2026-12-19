@@ -267,6 +267,48 @@ TABLE_SPECS: dict[str, TableSpec] = {
         CREATE INDEX IF NOT EXISTS idx_khata_shop_cust ON khata_transactions (shop_id, customer_id);
         """,
     ),
+    "expenses": TableSpec(
+        name="expenses",
+        columns={"id": "text", "shop_id": "text", "category": "text", "created_at": "timestamptz"},
+        ddl="""
+        CREATE TABLE IF NOT EXISTS expenses (
+            id TEXT PRIMARY KEY,
+            shop_id TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'General',
+            created_at TIMESTAMPTZ NOT NULL,
+            data JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_expenses_shop_created ON expenses (shop_id, created_at DESC);
+        """,
+    ),
+    "cash_closings": TableSpec(
+        name="cash_closings",
+        columns={"id": "text", "shop_id": "text", "date": "text", "created_at": "timestamptz"},
+        ddl="""
+        CREATE TABLE IF NOT EXISTS cash_closings (
+            id TEXT PRIMARY KEY,
+            shop_id TEXT NOT NULL,
+            date TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            data JSONB NOT NULL,
+            UNIQUE (shop_id, date)
+        );
+        """,
+    ),
+    "purchases": TableSpec(
+        name="purchases",
+        columns={"id": "text", "shop_id": "text", "supplier_name": "text", "created_at": "timestamptz"},
+        ddl="""
+        CREATE TABLE IF NOT EXISTS purchases (
+            id TEXT PRIMARY KEY,
+            shop_id TEXT NOT NULL,
+            supplier_name TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            data JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_purchases_shop_created ON purchases (shop_id, created_at DESC);
+        """,
+    ),
 }
 
 
@@ -749,6 +791,9 @@ class PostgresDatabase:
         self.campaigns: PostgresCollection
         self.reorder_drafts: PostgresCollection
         self.khata_transactions: PostgresCollection
+        self.expenses: PostgresCollection
+        self.cash_closings: PostgresCollection
+        self.purchases: PostgresCollection
 
     async def connect(self) -> None:
         normalized_dsn, connect_kwargs = _normalize_postgres_dsn(self._raw_dsn)
@@ -778,6 +823,9 @@ class PostgresDatabase:
         self.campaigns = PostgresCollection(self._adapter, TABLE_SPECS["campaigns"])
         self.reorder_drafts = PostgresCollection(self._adapter, TABLE_SPECS["reorder_drafts"])
         self.khata_transactions = PostgresCollection(self._adapter, TABLE_SPECS["khata_transactions"])
+        self.expenses = PostgresCollection(self._adapter, TABLE_SPECS["expenses"])
+        self.cash_closings = PostgresCollection(self._adapter, TABLE_SPECS["cash_closings"])
+        self.purchases = PostgresCollection(self._adapter, TABLE_SPECS["purchases"])
         await self.ensure_schema()
 
     async def ensure_schema(self) -> None:

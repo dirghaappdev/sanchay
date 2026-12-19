@@ -75,6 +75,8 @@ data class Product(
     val category: String,
     val unit: String,
     @SerializedName("expiry_date") val expiryDate: String? = null,
+    @SerializedName("hsn_code") val hsnCode: String = "",
+    @SerializedName("gst_percent") val gstPercent: Double = 0.0,
     @SerializedName("cost_price") val costPrice: Double,
     @SerializedName("selling_price") val sellingPrice: Double,
     @SerializedName("stock_qty") val stockQty: Int,
@@ -91,6 +93,8 @@ data class ProductCreateRequest(
     val category: String = "Cosmetics",
     val unit: String = "pcs",
     @SerializedName("expiry_date") val expiryDate: String? = null,
+    @SerializedName("hsn_code") val hsnCode: String = "",
+    @SerializedName("gst_percent") val gstPercent: Double = 0.0,
     @SerializedName("cost_price") val costPrice: Double,
     @SerializedName("selling_price") val sellingPrice: Double,
     @SerializedName("stock_qty") val stockQty: Int,
@@ -160,6 +164,8 @@ data class Order(
     @SerializedName("gift_wrap_charge") val giftWrapCharge: Double = 0.0,
     @SerializedName("discount_amount") val discountAmount: Double,
     @SerializedName("tax_amount") val taxAmount: Double,
+    @SerializedName("cgst_amount") val cgstAmount: Double = 0.0,
+    @SerializedName("sgst_amount") val sgstAmount: Double = 0.0,
     @SerializedName("total_amount") val totalAmount: Double,
     @SerializedName("paid_amount") val paidAmount: Double = 0.0,
     @SerializedName("due_amount") val dueAmount: Double = 0.0,
@@ -329,4 +335,65 @@ data class AssistantCommandResponse(
     @SerializedName("updated_product") val updatedProduct: Product? = null,
     val analytics: AnalyticsDashboard? = null,
     val suggestions: List<String> = emptyList()
+)
+
+data class ExpenseItem(
+    val id: String,
+    val title: String,
+    val category: String,
+    val amount: Double,
+    @SerializedName("payment_mode") val paymentMode: String,
+    val note: String = "",
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class ExpenseCreateRequest(
+    val title: String,
+    val category: String = "Shop Expense",
+    val amount: Double,
+    @SerializedName("payment_mode") val paymentMode: String = "CASH",
+    val note: String = ""
+)
+
+data class CashRegisterSummary(
+    val date: String,
+    @SerializedName("opening_cash") val openingCash: Double,
+    @SerializedName("cash_sales") val cashSales: Double,
+    @SerializedName("upi_sales") val upiSales: Double,
+    @SerializedName("card_sales") val cardSales: Double,
+    @SerializedName("credit_sales") val creditSales: Double,
+    @SerializedName("total_expenses") val totalExpenses: Double,
+    @SerializedName("gross_profit") val grossProfit: Double,
+    @SerializedName("net_profit") val netProfit: Double,
+    @SerializedName("expected_cash_in_drawer") val expectedCashInDrawer: Double
+)
+
+data class PurchaseItem(
+    val id: String,
+    @SerializedName("supplier_name") val supplierName: String,
+    @SerializedName("supplier_phone") val supplierPhone: String = "",
+    @SerializedName("invoice_number") val invoiceNumber: String = "",
+    @SerializedName("items_summary") val itemsSummary: String = "",
+    @SerializedName("total_amount") val totalAmount: Double,
+    @SerializedName("paid_amount") val paidAmount: Double,
+    @SerializedName("due_amount") val dueAmount: Double,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class PurchaseCreateRequest(
+    @SerializedName("supplier_name") val supplierName: String,
+    @SerializedName("supplier_phone") val supplierPhone: String = "",
+    @SerializedName("invoice_number") val invoiceNumber: String = "",
+    @SerializedName("product_id") val productId: String? = null,
+    @SerializedName("restock_qty") val restockQty: Int = 0,
+    @SerializedName("items_summary") val itemsSummary: String = "",
+    @SerializedName("total_amount") val totalAmount: Double,
+    @SerializedName("paid_amount") val paidAmount: Double = 0.0,
+    @SerializedName("payment_mode") val paymentMode: String = "CASH"
+)
+
+data class InventoryHealth(
+    @SerializedName("total_expiring_count") val totalExpiringCount: Int,
+    @SerializedName("total_dead_stock_count") val totalDeadStockCount: Int,
+    @SerializedName("total_dead_capital") val totalDeadCapital: Double
 )

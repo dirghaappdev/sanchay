@@ -10,14 +10,16 @@ from app.database import get_database
 from app.models.schemas import (
     AssistantCommandOut,
     AssistantCommandRequest,
+    ExpenseCreate,
     KhataEntryCreate,
     MovementType,
     OrderCreate,
     OrderItemIn,
     PaymentMode,
 )
-from app.routers.analytics import get_dashboard
+from app.routers.analytics import get_dashboard, get_inventory_health
 from app.routers.customers import _build_customer_summary, record_khata_entry
+from app.routers.finance import create_expense, get_cash_register
 from app.routers.orders import create_order
 from app.routers.products import record_stock_movement
 from app.security import get_current_shop
@@ -377,6 +379,75 @@ async def execute_assistant_command(
             ),
             spoken_reply=_loc(lang, f"Opened {chosen}.", f"{chosen} खुल गया।", f"{chosen} उघडले."),
             navigate_tab=chosen,
+        )
+
+    # 1b. Expenses & Galla Cash Register
+    if re.search(r"\b(expense|expenses|kharch|kharcha)\b", norm):
+        amt_match = re.search(r"\b(\d+(?:\.\d+)?)\b", norm)
+        if amt_match and re.search(r"\b(add|log|save|paid|pay|spent|record|jodo|kara)\b", norm):
+            amt = float(amt_match.group(1))
+            if amt > 0:
+                title_words = [
+                    w for w in norm.split()
+                    if not re.fullmatch(r"\d+(?:\.\d+)?", w)
+                    and w not in {"add", "log", "save", "paid", "pay", "spent", "record", "expense", "expenses", "kharch", "kharcha", "cash", "upi", "card", "for", "of", "rupees", "rs", "jodo", "kara"}
+                ]
+                title = " ".join(title_words).strip().title() or "Shop Expense"
+                pm = PaymentMode.UPI if "upi" in norm else PaymentMode.CARD if "card" in norm else PaymentMode.CASH
+                exp = await create_expense(
+                    payload=ExpenseCreate(title=title, category="Daily Expense", amount=amt, payment_mode=pm, note="Added via Sanchay AI"),
+                    shop=shop,
+                    db=db,
+                )
+                return AssistantCommandOut(
+                    intent="LOG_EXPENSE",
+                    reply=_loc(
+                        lang,
+                        f"Logged expense '{exp.title}' for {cur}{exp.amount:.0f} ({exp.payment_mode.value}).",
+                        f"{exp.title} का {cur}{exp.amount:.0f} खर्च दर्ज हो गया ({exp.payment_mode.value})।",
+                        f"{exp.title} चा {cur}{exp.amount:.0f} खर्च नोंदवला ({exp.payment_mode.value}).",
+                    ),
+                    spoken_reply=_loc(lang, f"Logged expense {exp.amount:.0f}.", f"{exp.amount:.0f} रुपये खर्च दर्ज हो गया।", f"{exp.amount:.0f} रुपये खर्च नोंदवला."),
+                    navigate_tab="reports",
+                    mutated=True,
+                )
+
+    if re.search(r"\b(galla|cash drawer|register|closing|net profit)\b", norm):
+        reg = await get_cash_register(date=None, opening_cash=None, shop=shop, db=db)
+        return AssistantCommandOut(
+            intent="CASH_REGISTER",
+            reply=_loc(
+                lang,
+                f"Today's Galla ({reg.date}): Cash Sales {cur}{reg.cash_sales:.0f}, UPI {cur}{reg.upi_sales:.0f}, Expenses {cur}{reg.total_expenses:.0f}, Expected Cash in Drawer: {cur}{reg.expected_cash_in_drawer:.0f}, Net Profit: {cur}{reg.net_profit:.0f}.",
+                f"आज का गल्ला ({reg.date}): नकद बिक्री {cur}{reg.cash_sales:.0f}, यूपीआई {cur}{reg.upi_sales:.0f}, खर्च {cur}{reg.total_expenses:.0f}, गल्ले में नकद: {cur}{reg.expected_cash_in_drawer:.0f}, शुद्ध मुनाफा: {cur}{reg.net_profit:.0f}।",
+                f"आजचा गल्ला ({reg.date}): रोख विक्री {cur}{reg.cash_sales:.0f}, यूपीआय {cur}{reg.upi_sales:.0f}, खर्च {cur}{reg.total_expenses:.0f}, गल्ल्यात रोख: {cur}{reg.expected_cash_in_drawer:.0f}, निव्वळ नफा: {cur}{reg.net_profit:.0f}.",
+            ),
+            spoken_reply=_loc(
+                lang,
+                f"Expected cash in drawer is {reg.expected_cash_in_drawer:.0f} and net profit is {reg.net_profit:.0f}.",
+                f"गल्ले में नकद {reg.expected_cash_in_drawer:.0f} और शुद्ध मुनाफा {reg.net_profit:.0f} रुपये है।",
+                f"गल्ल्यात {reg.expected_cash_in_drawer:.0f} रोख आणि निव्वळ नफा {reg.net_profit:.0f} रुपये आहे.",
+            ),
+            navigate_tab="reports",
+        )
+
+    if re.search(r"\b(expiring|expiry|expired|dead stock|unsold|slow moving)\b", norm):
+        health = await get_inventory_health(expiry_days=60, dead_days=30, shop=shop, db=db)
+        return AssistantCommandOut(
+            intent="INVENTORY_HEALTH",
+            reply=_loc(
+                lang,
+                f"Inventory Health: {health.total_expiring_count} item(s) expiring soon/expired and {health.total_dead_stock_count} dead-stock item(s) worth {cur}{health.total_dead_capital:.0f}.",
+                f"इन्वेंटरी रिपोर्ट: {health.total_expiring_count} आइटम एक्सपायर होने वाले हैं और {health.total_dead_stock_count} डेड-स्टॉक आइटम ({cur}{health.total_dead_capital:.0f}) हैं।",
+                f"इन्व्हेंटरी स्थिती: {health.total_expiring_count} वस्तू एक्सपायर होत आहेत आणि {health.total_dead_stock_count} डेड-स्टॉक वस्तू ({cur}{health.total_dead_capital:.0f}) आहेत.",
+            ),
+            spoken_reply=_loc(
+                lang,
+                f"{health.total_expiring_count} expiring and {health.total_dead_stock_count} dead stock items.",
+                f"{health.total_expiring_count} आइटम एक्सपायर होने वाले हैं।",
+                f"{health.total_expiring_count} वस्तू एक्सपायर होत आहेत.",
+            ),
+            navigate_tab="stock",
         )
 
     # 2. Low-stock inquiry

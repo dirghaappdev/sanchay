@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#db2777" />
   <title>Sanchay — Live Billing &amp; Inventory</title>
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/jpeg" href="/sanchay-logo.jpg" />
   <link rel="apple-touch-icon" href="/sanchay-logo.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
     #appRoot {
       --v-success: #059669;
@@ -180,7 +183,10 @@
       sms: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`,
       mic: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>`,
       sparkles: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3zM5 19l.8 2 2 .8-2 .8L5 25l-.8-2.4-2-.8 2-.8L5 19z"/></svg>`,
-      volume: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>`
+      volume: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>`,
+      barcode: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>`,
+      qr: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path stroke-linecap="round" d="M14 14h3v3h-3zM19 14v3M14 19h5"/></svg>`,
+      wallet: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h4M2 10h20"/></svg>`
     };
 
     const PALETTES = [
@@ -381,11 +387,18 @@
       customers: [],
       selectedCustomerInsights: null,
       campaigns: [],
+      inventoryHealth: null,
+      expenses: [],
+      cashRegister: null,
+      purchases: [],
       cart: {},
       stockSearch: "",
       stockCategory: "All",
       stockLowOnly: false,
       showReorderView: false,
+      stockSubTab: "list",
+      reportsSubTab: "demand",
+      installPromptReady: false,
       billSearch: "",
       billCategory: "All",
       billHistoryMode: false,
@@ -704,14 +717,18 @@
       if (!state.shop) return;
       state.loading = true; render();
       try {
-        const [products, dashboard, orders, movements, reorderItems, customers, campaigns] = await Promise.all([
+        const [products, dashboard, orders, movements, reorderItems, customers, campaigns, invHealth, expenses, cashReg, purchases] = await Promise.all([
           api("/api/products"),
           api("/api/analytics/dashboard"),
           api("/api/orders"),
           api("/api/analytics/stock-movements"),
           api("/api/products/reorder-list"),
           api("/api/customers"),
-          api("/api/notifications")
+          api("/api/notifications"),
+          api("/api/analytics/inventory-health").catch(() => null),
+          api("/api/finance/expenses").catch(() => []),
+          api("/api/finance/register").catch(() => null),
+          api("/api/finance/purchases").catch(() => [])
         ]);
         state.products = products;
         state.dashboard = dashboard;
@@ -720,6 +737,10 @@
         state.reorderItems = reorderItems;
         state.customers = customers;
         state.campaigns = campaigns;
+        state.inventoryHealth = invHealth;
+        state.expenses = expenses || [];
+        state.cashRegister = cashReg;
+        state.purchases = purchases || [];
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -850,6 +871,8 @@
         category: f.category.value,
         unit: f.unit.value.trim() || "pcs",
         expiry_date: f.expiry ? (f.expiry.value.trim() || null) : null,
+        hsn_code: f.hsnCode ? f.hsnCode.value.trim().toUpperCase() : "",
+        gst_percent: f.gstPercent ? (parseFloat(f.gstPercent.value) || 0) : 0,
         cost_price: parseFloat(f.costPrice.value) || 0,
         selling_price: parseFloat(f.sellingPrice.value) || 0,
         stock_qty: parseInt(f.stockQty.value, 10) || 0,
@@ -1087,6 +1110,172 @@
       return lines.join("\n");
     }
 
+    function buildUpiLink(upiId, shopName, amount, note) {
+      if (!upiId) return "";
+      const params = new URLSearchParams({
+        pa: String(upiId).trim(),
+        pn: String(shopName || "Sanchay").trim(),
+        am: Number(amount || 0).toFixed(2),
+        cu: "INR",
+        tn: String(note || "Shop Bill").slice(0, 40)
+      });
+      return `upi://pay?${params.toString()}`;
+    }
+
+    function createQrSvg(text, cellSize = 3) {
+      if (!text || typeof qrcode !== "function") return "";
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(text);
+        qr.make();
+        return qr.createSvgTag(cellSize, 2);
+      } catch (_) {
+        return "";
+      }
+    }
+
+    const CODE39_MAP = {
+      "0":"nnnwwnwnn","1":"wnnwnnnnw","2":"nnwwnnnnw","3":"wnwwnnnnn","4":"nnnwwnnnw",
+      "5":"wnnwwnnnn","6":"nnwwwnnnn","7":"nnnwnnwnw","8":"wnnwnnwnn","9":"nnwwnnwnn",
+      "A":"wnnnnwnnw","B":"nnwnnwnnw","C":"wnwnnwnnn","D":"nnnnwwnnw","E":"wnnnwwnnn",
+      "F":"nnwnwwnnn","G":"nnnnnwwnw","H":"wnnnnwwnn","I":"nnwnnwwnn","J":"nnnnwwwnn",
+      "K":"wnnnnnnww","L":"nnwnnnnww","M":"wnwnnnnwn","N":"nnnnwnnww","O":"wnnnwnnwn",
+      "P":"nnwnwnnwn","Q":"nnnnnnwww","R":"wnnnnnwwn","S":"nnwnnnwwn","T":"nnnnwnwwn",
+      "U":"wwnnnnnnw","V":"nwwnnnnnw","W":"wwwnnnnnn","X":"nwnnwnnnw","Y":"wwnnwnnnn",
+      "Z":"nwwnwnnnn","-":"nwnnnnwnw",".":"wwnnnnwnn"," ":"nwwnnnwnn","*":"nwnnwnwnn",
+      "$":"nwnwnwnnn","/":"nwnwnnnwn","+":"nwnnnwnwn","%":"nnnwnwnwn"
+    };
+
+    function buildCode39Svg(rawCode) {
+      const code = `*${String(rawCode || "ITEM").toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, "")}*`;
+      let x = 4;
+      const rects = [];
+      for (const ch of code) {
+        const pat = CODE39_MAP[ch] || CODE39_MAP["-"];
+        for (let i = 0; i < pat.length; i++) {
+          const w = pat[i] === "w" ? 3 : 1;
+          if (i % 2 === 0) rects.push(`<rect x="${x}" y="2" width="${w}" height="40" fill="#111827"/>`);
+          x += w;
+        }
+        x += 1;
+      }
+      const totalW = x + 4;
+      return `<svg viewBox="0 0 ${totalW} 44" class="w-full h-11" preserveAspectRatio="xMidYMid meet">${rects.join("")}</svg>`;
+    }
+
+    function printBarcodeLabel(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      const s = state.shop || {};
+      const svg = buildCode39Svg(p.sku);
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(p.sku)}</title>
+        <style>body{font-family:Arial,sans-serif;text-align:center;margin:16px;} .lbl{display:inline-block;border:1.5px dashed #111;padding:10px 14px;border-radius:8px;width:220px;} @media print{.np{display:none}}</style></head>
+        <body><div class="np" style="margin-bottom:10px;"><button onclick="window.print()" style="padding:6px 14px;background:#111;color:#fff;border:none;border-radius:6px;cursor:pointer;">Print Label</button></div>
+        <div class="lbl"><div style="font-size:10px;color:#555;font-weight:bold;">${escapeHtml(s.shop_name || "Sanchay")}</div>
+        <div style="font-size:13px;font-weight:800;margin:2px 0;">${escapeHtml(p.name)}</div>
+        ${svg}
+        <div style="font-size:11px;font-weight:700;letter-spacing:1px;">${escapeHtml(p.sku)} &nbsp;|&nbsp; MRP ${cur()}${Number(p.selling_price).toFixed(0)}</div></div></body></html>`;
+      const win = window.open("", "_blank", "width=340,height=320");
+      if (win) { win.document.open(); win.document.write(html); win.document.close(); }
+    }
+
+    let scannerStream = null;
+    let scannerTimer = null;
+
+    function stopBarcodeScanner() {
+      clearInterval(scannerTimer);
+      scannerTimer = null;
+      if (scannerStream) {
+        scannerStream.getTracks().forEach(t => t.stop());
+        scannerStream = null;
+      }
+    }
+
+    function applyScannedCode(rawCode, mode) {
+      const code = String(rawCode || "").trim();
+      if (!code) return;
+      stopBarcodeScanner();
+      if (mode === "sku") {
+        const inp = document.querySelector('#modalHost input[name="sku"]');
+        closeModal();
+        if (inp) {
+          inp.value = code.toUpperCase();
+        } else {
+          openAddProductModal(code.toUpperCase());
+        }
+        showToast(`Scanned code: ${code.toUpperCase()}`);
+        return;
+      }
+      closeModal();
+      const lower = code.toLowerCase();
+      const matched = state.products.find(p => (p.sku || "").toLowerCase() === lower || p.name.toLowerCase() === lower);
+      if (mode === "bill") {
+        if (matched && matched.stock_qty > 0) {
+          updateCart(matched.id, 1);
+          showToast(`Scanned ${matched.sku}: +1 ${matched.name} added to bill!`);
+        } else if (matched) {
+          showToast(`${matched.name} is out of stock!`, true);
+        } else {
+          state.billSearch = code;
+          render();
+          showToast(`No exact SKU '${code}' found — filtered list.`, true);
+        }
+      } else {
+        state.stockSearch = code;
+        render();
+        showToast(`Filtered stock by '${code}'`);
+      }
+    }
+
+    async function openBarcodeScanner(mode = "bill") {
+      stopBarcodeScanner();
+      const h = document.getElementById("modalHost");
+      h.innerHTML = `
+        <div class="w-full max-w-sm rounded-2xl p-4 space-y-3 border shadow-xl" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold inline-flex items-center gap-1.5">${SVG.barcode}<span>Barcode / SKU Scanner</span></h3>
+            <button type="button" onclick="stopBarcodeScanner(); closeModal();" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button>
+          </div>
+          <div class="rounded-xl overflow-hidden border bg-black aspect-video flex items-center justify-center relative">
+            <video id="scanVideo" playsinline autoplay muted class="w-full h-full object-cover"></video>
+            <div id="scanCamMsg" class="absolute inset-0 flex items-center justify-center text-center text-xs text-white/90 px-4">Starting camera...</div>
+          </div>
+          <form onsubmit="event.preventDefault(); applyScannedCode(this.code.value, '${mode}');" class="flex gap-2">
+            <input name="code" autofocus placeholder="Or type / USB-scan SKU code..." class="flex-1 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Use Code</button>
+          </form>
+        </div>`;
+      h.classList.remove("hidden");
+
+      const vid = document.getElementById("scanVideo");
+      const msg = document.getElementById("scanCamMsg");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (msg) msg.textContent = "Camera unavailable here — type or use a USB scanner below.";
+        return;
+      }
+      try {
+        scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (vid) vid.srcObject = scannerStream;
+        if ("BarcodeDetector" in window) {
+          if (msg) msg.style.display = "none";
+          const detector = new window.BarcodeDetector();
+          scannerTimer = setInterval(async () => {
+            if (!vid || vid.readyState < 2) return;
+            try {
+              const codes = await detector.detect(vid);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                applyScannedCode(codes[0].rawValue, mode);
+              }
+            } catch (_) {}
+          }, 350);
+        } else {
+          if (msg) msg.textContent = "Camera active! (Auto barcode detection requires Chrome/Android; type SKU below)";
+        }
+      } catch (_) {
+        if (msg) msg.textContent = "Camera permission denied — type or scan SKU below.";
+      }
+    }
+
     function printInvoicePDF(orderId, layout = "a4") {
       const o = state.orders.find(x => x.id === orderId);
       if (!o) return;
@@ -1094,9 +1283,13 @@
       const logoSrc = shopLogoSrc().startsWith("/") ? (window.location.origin + shopLogoSrc()) : shopLogoSrc();
       const isThermal = layout === "thermal";
       const pageRule = isThermal ? "@page { size: 80mm auto; margin: 4mm; }" : "@page { size: A4; margin: 14mm; }";
+      const showGstCols = Number(o.tax_amount || 0) > 0 || o.items.some(i => Number(i.gst_percent || 0) > 0 || i.hsn_code);
       const rowsHtml = o.items.map((item, idx) => `
         <tr>
-          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;">${isThermal ? "" : (idx + 1) + ". "}${escapeHtml(item.product_name)}</td>
+          <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;">
+            ${isThermal ? "" : (idx + 1) + ". "}${escapeHtml(item.product_name)}
+            ${showGstCols && (item.hsn_code || item.gst_percent) ? `<div style="font-size:9px;color:#6b7280;">${item.hsn_code ? "HSN:" + escapeHtml(item.hsn_code) : ""} ${Number(item.gst_percent || 0) > 0 ? "GST:" + item.gst_percent + "%" : ""}</div>` : ""}
+          </td>
           <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:center;">${item.quantity}</td>
           <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:right;">${cur()}${Number(item.unit_price).toFixed(2)}</td>
           <td style="padding:${isThermal ? "4px 2px" : "8px 6px"};border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;">${cur()}${Number(item.line_total).toFixed(2)}</td>
@@ -1104,6 +1297,10 @@
 
       const paidVal = Number(o.paid_amount ?? o.total_amount);
       const dueVal = Number(o.due_amount ?? 0);
+      const cgstVal = Number(o.cgst_amount ?? (Number(o.tax_amount || 0) / 2));
+      const sgstVal = Number(o.sgst_amount ?? (Number(o.tax_amount || 0) - cgstVal));
+      const upiUrl = s.upi_id ? buildUpiLink(s.upi_id, s.shop_name, dueVal > 0 ? dueVal : o.total_amount, o.invoice_number) : "";
+      const upiQrSvg = upiUrl ? createQrSvg(upiUrl, isThermal ? 2 : 3) : "";
       const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(o.invoice_number)}</title>
         <style>
           ${pageRule}
@@ -1118,6 +1315,7 @@
           .row { display: flex; justify-content: space-between; margin: 3px 0; }
           .grand { font-size: ${isThermal ? "14px" : "17px"}; font-weight: 800; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #9ca3af; }
           .foot { text-align: center; margin-top: 14px; font-size: ${isThermal ? "10px" : "11px"}; color: #4b5563; border-top: 1px dashed #d1d5db; padding-top: 8px; }
+          .qrbox { margin: 8px auto 4px; display: inline-block; padding: 4px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; }
           @media print { .no-print { display: none !important; } }
         </style></head><body><div class="wrap">
           <div class="no-print" style="text-align:right;margin-bottom:8px;">
@@ -1134,7 +1332,7 @@
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-weight:800;font-size:${isThermal ? "11px" : "14px"};">INVOICE</div>
+              <div style="font-weight:800;font-size:${isThermal ? "11px" : "14px"};">${Number(o.tax_amount || 0) > 0 ? "TAX INVOICE" : "INVOICE"}</div>
               <div style="font-size:10px;font-weight:700;">${escapeHtml(o.invoice_number)}</div>
               <div style="font-size:10px;color:#4b5563;">${new Date(o.created_at).toLocaleString()}</div>
             </div>
@@ -1150,13 +1348,15 @@
             <div class="row"><span>Subtotal</span><span>${cur()}${Number(o.subtotal).toFixed(2)}</span></div>
             ${o.gift_wrap_charge > 0 ? `<div class="row"><span>Gift Wrap</span><span>${cur()}${Number(o.gift_wrap_charge).toFixed(2)}</span></div>` : ""}
             ${o.discount_amount > 0 ? `<div class="row"><span>Discount</span><span>-${cur()}${Number(o.discount_amount).toFixed(2)}</span></div>` : ""}
-            ${o.tax_amount > 0 ? `<div class="row"><span>Tax</span><span>${cur()}${Number(o.tax_amount).toFixed(2)}</span></div>` : ""}
+            ${o.tax_amount > 0 ? `
+              <div class="row"><span>CGST</span><span>${cur()}${cgstVal.toFixed(2)}</span></div>
+              <div class="row"><span>SGST</span><span>${cur()}${sgstVal.toFixed(2)}</span></div>` : ""}
             <div class="row grand"><span>Grand Total</span><span>${cur()}${Number(o.total_amount).toFixed(2)}</span></div>
             <div class="row"><span>Paid Amount</span><span>${cur()}${paidVal.toFixed(2)}</span></div>
             ${dueVal > 0 ? `<div class="row" style="color:#b91c1c;font-weight:700;"><span>Balance Due (Khata)</span><span>${cur()}${dueVal.toFixed(2)}</span></div>` : ""}
           </div>
           <div class="foot">
-            ${s.upi_id ? `<div><strong>UPI ID:</strong> ${escapeHtml(s.upi_id)}</div>` : ""}
+            ${upiQrSvg ? `<div class="qrbox">${upiQrSvg}</div><div style="font-size:10px;font-weight:700;">Scan &amp; Pay via UPI (${escapeHtml(s.upi_id)})</div>` : (s.upi_id ? `<div><strong>UPI ID:</strong> ${escapeHtml(s.upi_id)}</div>` : "")}
             <div>Thank you for shopping with ${escapeHtml(s.shop_name || "us")}!</div>
           </div>
         </div>
@@ -1408,10 +1608,172 @@
 
     function sendKhataReminder(channel, phone, name, balance) {
       const s = state.shop || {};
-      const upiPart = s.upi_id ? ` You can pay via UPI: ${s.upi_id}.` : "";
-      const msg = `Hi ${name}, gentle reminder from ${s.shop_name || "our shop"}: your pending Khata balance is ${cur()}${Number(balance).toFixed(2)}.${upiPart} Thank you!`;
+      const amtStr = `${cur()}${Number(balance).toFixed(2)}`;
+      const shopTitle = s.shop_name || "our shop";
+      let msg = "";
+      if (state.lang === "hi") {
+        const upi = s.upi_id ? ` आप UPI (${s.upi_id}) द्वारा भुगतान कर सकते हैं।` : "";
+        msg = `नमस्ते ${name} जी, ${shopTitle} से विनम्र निवेदन: आपका खाता बकाया ${amtStr} है।${upi} धन्यवाद!`;
+      } else if (state.lang === "mr") {
+        const upi = s.upi_id ? ` आपण UPI (${s.upi_id}) द्वारे पेमेंट करू शकता.` : "";
+        msg = `नमस्कार ${name}, ${shopTitle} कडून नम्र विनंती: तुमची खाते बाकी ${amtStr} आहे.${upi} धन्यवाद!`;
+      } else {
+        const upi = s.upi_id ? ` Pay easily via UPI: ${s.upi_id}.` : "";
+        msg = `Hi ${name}, gentle reminder from ${shopTitle}: your pending Khata balance is ${amtStr}.${upi} Thank you!`;
+      }
       if (channel === "sms") sendSingleSms(phone, msg);
       else openWhatsApp(phone, msg);
+    }
+
+    async function saveNewExpense(e) {
+      e.preventDefault();
+      const f = e.target;
+      const amount = parseFloat(f.amount.value);
+      if (!amount || amount <= 0) {
+        showToast("Enter a valid expense amount.", true);
+        return;
+      }
+      try {
+        await api("/api/finance/expenses", {
+          method: "POST",
+          body: JSON.stringify({
+            title: f.title.value.trim(),
+            category: f.category.value,
+            amount,
+            payment_mode: f.paymentMode.value,
+            note: f.note.value.trim()
+          })
+        });
+        f.reset();
+        showToast("Expense saved!");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function removeExpense(id) {
+      try {
+        await api(`/api/finance/expenses/${id}`, { method: "DELETE" });
+        showToast("Expense removed");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitCashClosing(e) {
+      e.preventDefault();
+      const f = e.target;
+      const opening = parseFloat(f.openingCash.value) || 0;
+      const actual = parseFloat(f.actualCash.value);
+      if (isNaN(actual) || actual < 0) {
+        showToast("Enter counted cash amount.", true);
+        return;
+      }
+      try {
+        await api("/api/finance/register/close", {
+          method: "POST",
+          body: JSON.stringify({
+            opening_cash: opening,
+            actual_cash_counted: actual,
+            note: f.note.value.trim()
+          })
+        });
+        showToast("Nightly Galla closing saved!");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function saveNewPurchase(e) {
+      e.preventDefault();
+      const f = e.target;
+      const total = parseFloat(f.totalAmount.value);
+      const paid = parseFloat(f.paidAmount.value) || 0;
+      const qty = parseInt(f.restockQty.value, 10) || 0;
+      const pid = f.productId.value || null;
+      if (!total || total <= 0) {
+        showToast("Enter total supplier bill amount.", true);
+        return;
+      }
+      try {
+        await api("/api/finance/purchases", {
+          method: "POST",
+          body: JSON.stringify({
+            supplier_name: f.supplierName.value.trim(),
+            supplier_phone: f.supplierPhone.value.trim(),
+            invoice_number: f.invoiceNumber.value.trim(),
+            product_id: pid,
+            restock_qty: qty,
+            items_summary: f.itemsSummary.value.trim(),
+            total_amount: total,
+            paid_amount: paid,
+            payment_mode: f.paymentMode.value
+          })
+        });
+        f.reset();
+        showToast(pid && qty > 0 ? "Purchase saved & stock added!" : "Supplier purchase recorded!");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openPaySupplierModal(purchaseId) {
+      const p = state.purchases.find(x => x.id === purchaseId);
+      if (!p) return;
+      const h = document.getElementById("modalHost");
+      h.innerHTML = `<form onsubmit="submitSupplierPayment(event, '${p.id}')" class="w-full max-w-xs rounded-2xl p-4 space-y-3 border shadow-xl" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+        <div class="flex items-center justify-between"><h3 class="text-sm font-bold">Pay Supplier Due</h3><button type="button" onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button></div>
+        <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(p.supplier_name)} • Pending: ${cur()}${Number(p.due_amount).toFixed(0)}</div>
+        <input name="amount" type="number" step="0.01" min="0.01" max="${p.due_amount}" value="${Number(p.due_amount).toFixed(0)}" required class="w-full text-sm px-3 py-2 rounded-xl border font-bold" style="background: var(--v-subcard); border-color: var(--v-border);" />
+        <select name="paymentMode" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);"><option value="CASH">CASH</option><option value="UPI">UPI</option><option value="CARD">CARD</option></select>
+        <button type="submit" class="w-full text-sm font-semibold py-2.5 rounded-xl cursor-pointer" style="background: var(--v-success); color: #fff;">Record Payment</button>
+      </form>`;
+      h.classList.remove("hidden");
+    }
+
+    async function submitSupplierPayment(e, purchaseId) {
+      e.preventDefault();
+      try {
+        await api(`/api/finance/purchases/${purchaseId}/pay`, {
+          method: "POST",
+          body: JSON.stringify({
+            amount: parseFloat(e.target.amount.value),
+            payment_mode: e.target.paymentMode.value
+          })
+        });
+        closeModal();
+        showToast("Supplier payment saved!");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function downloadAccountantCsv(days = 30) {
+      try {
+        const base = state.apiBase.replace(/\/+$/, "");
+        const res = await fetch(`${base}/api/analytics/export-csv?days=${days}`, {
+          headers: state.token ? { Authorization: `Bearer ${state.token}` } : {}
+        });
+        if (!res.ok) throw new Error("Could not export CSV");
+        const csvText = await res.text();
+        const prefix = ((state.shop && state.shop.invoice_prefix) || "SANCHAY").toUpperCase();
+        downloadFile(`${prefix}_GST_Register_${days}d.csv`, csvText, "text/csv;charset=utf-8");
+        showToast("Accountant GST & Expense CSV downloaded!");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function launchClearanceOffer(prodName, price) {
+      state.activeTab = "customers";
+      state.custSubTab = "notify";
+      render();
+      showToast(`Draft a festive discount for ${prodName} (${cur()}${price})!`);
     }
 
     function sendOfferToCustomer(phone, name, title, message, promoCode) {
@@ -1463,6 +1825,10 @@
       state.selectedCustomerInsights = null;
       state.campaigns = [];
       state.reorderItems = [];
+      state.inventoryHealth = null;
+      state.expenses = [];
+      state.cashRegister = null;
+      state.purchases = [];
       render();
     }
 
@@ -1481,12 +1847,12 @@
       h.classList.remove("hidden");
     }
 
-    function openAddProductModal() {
+    function openAddProductModal(prefillSku = "") {
       const h = document.getElementById("modalHost");
       const cfg = getShopProfileConfig();
       const cats = cfg.categories.filter(c => c !== "All");
       h.innerHTML = `
-        <form onsubmit="saveNewProduct(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+        <form onsubmit="saveNewProduct(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl max-h-[90vh] overflow-y-auto" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold">${t().addItem}</h3><button type="button" onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button></div>
           <div class="space-y-1">
             <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Product Name *</label>
@@ -1504,14 +1870,33 @@
           </div>
           <div class="grid ${cfg.showExpiry ? "grid-cols-2" : "grid-cols-1"} gap-2">
             <div class="space-y-1">
-              <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">SKU / Code *</label>
-              <input name="sku" placeholder="e.g. ITEM-01" required class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">SKU / Barcode *</label>
+              <div class="flex gap-1">
+                <input name="sku" value="${escapeHtml(prefillSku)}" placeholder="e.g. ITEM-01" required class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                <button type="button" onclick="openBarcodeScanner('sku')" title="Scan Barcode" class="px-2.5 rounded-xl border cursor-pointer shrink-0 inline-flex items-center" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
+              </div>
             </div>
             ${cfg.showExpiry ? `
             <div class="space-y-1">
               <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">${cfg.expiryLabel}</label>
-              <input name="expiry" placeholder="Optional" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <input name="expiry" placeholder="YYYY-MM" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
             </div>` : ""}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">HSN Code (Optional)</label>
+              <input name="hsnCode" placeholder="e.g. 3304" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">GST Slab (%)</label>
+              <select name="gstPercent" class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);">
+                <option value="0">0% (Exempt)</option>
+                <option value="5">5% GST</option>
+                <option value="12">12% GST</option>
+                <option value="18">18% GST</option>
+                <option value="28">28% GST</option>
+              </select>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div class="space-y-1">
@@ -2230,6 +2615,22 @@
           <div class="rounded-2xl p-3.5 border" style="background: var(--v-card); border-color: var(--v-border);"><span class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background: var(--v-success-bg); color: var(--v-success);">${L.stockAdded}</span><div class="text-2xl font-bold mt-2 tabular-nums" style="color: var(--v-success);">+${s.stock_increased_units}</div></div>
           <div class="rounded-2xl p-3.5 border" style="background: var(--v-card); border-color: var(--v-border);"><span class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background: var(--v-danger-bg); color: var(--v-danger);">${L.stockReduced}</span><div class="text-2xl font-bold mt-2 tabular-nums" style="color: var(--v-danger);">-${s.stock_reduced_units}</div></div>
         </div>
+        ${state.cashRegister ? `
+          <div class="rounded-2xl p-3.5 border flex items-center justify-between gap-2" style="background: var(--v-card); border-color: var(--v-border);">
+            <div>
+              <div class="text-xs font-semibold" style="color: var(--v-muted);">Galla Cash &amp; Net Profit</div>
+              <div class="text-sm font-extrabold mt-0.5 tabular-nums">Drawer: ${cur()}${Number(state.cashRegister.expected_cash_in_drawer).toFixed(0)} • Net: <span style="color:${state.cashRegister.net_profit >= 0 ? "var(--v-success)" : "var(--v-danger)"};">${cur()}${Number(state.cashRegister.net_profit).toFixed(0)}</span></div>
+            </div>
+            <button onclick="state.activeTab='reports'; state.reportsSubTab='galla'; render();" class="text-xs font-bold px-3 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Expenses &amp; Galla</button>
+          </div>` : ""}
+        ${(state.inventoryHealth && (state.inventoryHealth.total_expiring_count > 0 || state.inventoryHealth.total_dead_stock_count > 0)) ? `
+          <div class="rounded-2xl p-3.5 border flex items-center justify-between gap-2" style="background: var(--v-card); border-color: var(--v-border);">
+            <div>
+              <div class="text-xs font-bold" style="color: var(--v-danger);">Expiry &amp; Dead Stock Alerts</div>
+              <div class="text-xs mt-0.5" style="color: var(--v-muted);">${state.inventoryHealth.total_expiring_count} expiring soon • ${state.inventoryHealth.total_dead_stock_count} unsold (${cur()}${Number(state.inventoryHealth.total_dead_capital).toFixed(0)})</div>
+            </div>
+            <button onclick="state.activeTab='stock'; state.stockSubTab='health'; render();" class="text-xs font-bold px-3 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-danger-bg); border-color: transparent; color: var(--v-danger);">Inspect</button>
+          </div>` : ""}
         <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-sm font-bold">${L.needsRestock} (${d.low_stock_products.length})</h2>
@@ -2299,53 +2700,144 @@
         </div>`;
     }
 
+    function renderInventoryHealthView() {
+      const h = state.inventoryHealth || { expiring_products: [], dead_stock_products: [], total_expiring_count: 0, total_dead_stock_count: 0, total_dead_capital: 0 };
+      return `
+        <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+          <h3 class="text-sm font-bold">Expiring / Expired Batches (${h.total_expiring_count})</h3>
+          ${h.expiring_products.length === 0 ? `<p class="text-xs font-medium" style="color: var(--v-success);">No products expiring within the next 60 days.</p>` : h.expiring_products.map(e => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <div>
+                <div class="font-bold">${escapeHtml(e.product.name)}</div>
+                <div style="color: var(--v-muted);">Exp: ${escapeHtml(e.product.expiry_date || "-")} • Stock: ${e.product.stock_qty} ${escapeHtml(e.product.unit)}</div>
+              </div>
+              <span class="font-bold px-2.5 py-1 rounded-lg shrink-0" style="background: var(--v-danger-bg); color: var(--v-danger);">${e.days_left < 0 ? `Expired (${Math.abs(e.days_left)}d)` : `${e.days_left}d left`}</span>
+            </div>`).join("")}
+        </section>
+        <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Slow / Dead Stock (${h.total_dead_stock_count})</h3>
+            <span class="text-xs font-bold" style="color: var(--v-danger);">Blocked: ${cur()}${Number(h.total_dead_capital).toFixed(0)}</span>
+          </div>
+          ${h.dead_stock_products.length === 0 ? `<p class="text-xs font-medium" style="color: var(--v-success);">All stocked items are actively selling!</p>` : h.dead_stock_products.map(d => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <div>
+                <div class="font-bold">${escapeHtml(d.product.name)}</div>
+                <div style="color: var(--v-muted);">${d.product.stock_qty} ${escapeHtml(d.product.unit)} • Cost tied: ${cur()}${Number(d.tied_capital).toFixed(0)} • Idle ${d.days_since_sale}d</div>
+              </div>
+              <button onclick='launchClearanceOffer(${JSON.stringify(d.product.name)}, ${d.product.selling_price})' class="text-xs font-bold px-2.5 py-1.5 rounded-lg cursor-pointer shrink-0" style="background: var(--v-primary); color: var(--v-primary-fg);">Offer</button>
+            </div>`).join("")}
+        </section>`;
+    }
+
+    function renderSuppliersView() {
+      const totalPayable = state.purchases.reduce((s, p) => s + Number(p.due_amount || 0), 0);
+      return `
+        <div class="rounded-2xl p-3.5 border flex items-center justify-between" style="background: var(--v-card); border-color: var(--v-border);">
+          <div>
+            <div class="text-xs font-semibold" style="color: var(--v-muted);">Total Wholesaler Udhar Payable</div>
+            <div class="text-lg font-extrabold tabular-nums" style="color: ${totalPayable > 0 ? "var(--v-danger)" : "var(--v-success)"};">${cur()}${totalPayable.toFixed(0)}</div>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg" style="background: var(--v-subcard); color: var(--v-muted);">${state.purchases.length} bills</span>
+        </div>
+        <form onsubmit="saveNewPurchase(event)" class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+          <h3 class="text-sm font-bold">Record Supplier / Purchase Bill</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="supplierName" required placeholder="Wholesaler Name *" class="text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <input name="supplierPhone" type="tel" inputmode="numeric" maxlength="10" oninput="enforceTenDigits(this)" placeholder="Supplier Phone" class="text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="invoiceNumber" placeholder="Bill / Invoice No." class="text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <input name="itemsSummary" placeholder="Items note (optional)" class="text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          </div>
+          <div class="grid grid-cols-12 gap-2">
+            <select name="productId" class="col-span-8 text-xs px-2.5 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);">
+              <option value="">Restock product (optional)</option>
+              ${state.products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (${p.stock_qty})</option>`).join("")}
+            </select>
+            <input name="restockQty" type="number" min="0" value="0" placeholder="+Qty" class="col-span-4 text-xs px-2.5 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input name="totalAmount" type="number" step="0.01" min="1" required placeholder="Total (${cur()}) *" class="text-xs px-2.5 py-2 rounded-xl border font-bold" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <input name="paidAmount" type="number" step="0.01" min="0" value="0" placeholder="Paid Now" class="text-xs px-2.5 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            <select name="paymentMode" class="text-xs px-2 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);"><option value="CASH">CASH</option><option value="UPI">UPI</option><option value="CREDIT">CREDIT</option></select>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save Supplier Purchase</button>
+        </form>
+        <div class="space-y-2">
+          ${state.purchases.map(p => `
+            <div class="rounded-2xl p-3.5 border space-y-1.5" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-sm font-bold">${escapeHtml(p.supplier_name)} ${p.invoice_number ? `<span class="text-[11px] font-semibold" style="color:var(--v-muted);">(${escapeHtml(p.invoice_number)})</span>` : ""}</div>
+                  <div class="text-xs" style="color: var(--v-muted);">${escapeHtml(p.items_summary)} • ${new Date(p.created_at).toLocaleDateString()}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-sm font-bold tabular-nums">${cur()}${Number(p.total_amount).toFixed(0)}</div>
+                  <div class="text-[11px] font-bold" style="color: ${p.due_amount > 0 ? "var(--v-danger)" : "var(--v-success)"};">${p.due_amount > 0 ? `Due: ${cur()}${Number(p.due_amount).toFixed(0)}` : "Paid"}</div>
+                </div>
+              </div>
+              ${p.due_amount > 0 ? `<button onclick="openPaySupplierModal('${p.id}')" class="w-full text-xs font-bold py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-success);">Pay Supplier Due</button>` : ""}
+            </div>`).join("") || `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">No supplier purchase bills recorded yet.</div>`}
+        </div>`;
+    }
+
     function renderStock() {
-      if (state.showReorderView) return renderReorderView();
+      if (state.showReorderView) { state.stockSubTab = "reorder"; state.showReorderView = false; }
       const L = t(), cfg = getShopProfileConfig(), q = state.stockSearch.trim().toLowerCase();
       const filtered = state.products.filter(p => (!state.stockLowOnly || p.is_low_stock) && (state.stockCategory === "All" || p.category === state.stockCategory) && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.brand || "").toLowerCase().includes(q) || (p.variant || "").toLowerCase().includes(q)));
       const lowCount = state.products.filter(p => p.is_low_stock).length;
+      const healthCount = state.inventoryHealth ? (state.inventoryHealth.total_expiring_count + state.inventoryHealth.total_dead_stock_count) : 0;
       return `
         <div class="flex items-center justify-between gap-2">
-          <div><h2 class="text-base font-bold">${L.productsStock}</h2><p class="text-xs" style="color: var(--v-muted);">${filtered.length} ${L.itemsWord}</p></div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="state.showReorderView=true; render();" class="text-xs font-bold px-3 py-2.5 rounded-xl border cursor-pointer" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">Order List (${state.reorderItems.length})</button>
-            <button onclick="openAddProductModal()" class="text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>${L.addItem}</span></button>
+          <div><h2 class="text-base font-bold">${L.productsStock}</h2><p class="text-xs" style="color: var(--v-muted);">${state.products.length} ${L.itemsWord}</p></div>
+          <button onclick="openAddProductModal()" class="text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.plus}<span>${L.addItem}</span></button>
+        </div>
+        <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl border" style="background: var(--v-card); border-color: var(--v-border);">
+          <button onclick="state.stockSubTab='list'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.stockSubTab === 'list' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Items</button>
+          <button onclick="state.stockSubTab='reorder'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.stockSubTab === 'reorder' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Order (${state.reorderItems.length})</button>
+          <button onclick="state.stockSubTab='health'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.stockSubTab === 'health' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Expiry (${healthCount})</button>
+          <button onclick="state.stockSubTab='suppliers'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.stockSubTab === 'suppliers' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Suppliers</button>
+        </div>
+        ${state.stockSubTab === "reorder" ? renderReorderView() : state.stockSubTab === "health" ? renderInventoryHealthView() : state.stockSubTab === "suppliers" ? renderSuppliersView() : `
+          <div class="flex items-center gap-2">
+            <div class="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
+              <span style="color: var(--v-muted);">${SVG.search}</span>
+              <input id="stockSearchInput" type="text" value="${escapeHtml(state.stockSearch)}" oninput="state.stockSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
+            </div>
+            <button type="button" onclick="openBarcodeScanner('stock')" title="Scan Barcode" class="p-3 rounded-xl border cursor-pointer shrink-0" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
           </div>
-        </div>
-        <div class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
-          <span style="color: var(--v-muted);">${SVG.search}</span>
-          <input id="stockSearchInput" type="text" value="${escapeHtml(state.stockSearch)}" oninput="state.stockSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
-        </div>
-        <div id="stockCatBar" class="flex gap-1.5 overflow-x-auto pb-1">
-          ${cfg.categories.map(c => {
-            const active = !state.stockLowOnly && state.stockCategory === c;
-            return `<button ${active ? 'data-active-cat="1"' : ''} onclick="state.stockCategory = '${escapeHtml(c)}'; state.stockLowOnly = false; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${active ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`;
-          }).join("")}
-          <button ${state.stockLowOnly ? 'data-active-cat="1"' : ''} onclick="state.stockLowOnly = !state.stockLowOnly; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.stockLowOnly ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${L.lowStock} (${lowCount})</button>
-        </div>
-        <div class="space-y-2.5">
-          ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">${L.noProducts}</div>` : filtered.map(p => {
-            const meta = [p.brand, p.variant, p.category, (cfg.showExpiry && p.expiry_date) ? `${cfg.expiryTag}: ${p.expiry_date}` : ""].filter(Boolean).join(" • ");
-            return `
-              <div class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
-                <div class="flex items-start justify-between gap-2">
-                  <div><div class="text-sm font-bold">${escapeHtml(p.name)}</div><div class="text-xs" style="color: var(--v-muted);">${escapeHtml(meta)}</div></div>
-                  <div class="text-right">
-                    <div class="text-sm font-bold">${cur()}${p.selling_price} / ${escapeHtml(p.unit)}</div>
-                    <button onclick="openEditPriceModal('${p.id}')" class="inline-flex items-center gap-1 text-xs font-medium hover:underline cursor-pointer" style="color: var(--v-primary);">${SVG.edit}<span>${L.editPrice}</span></button>
+          <div id="stockCatBar" class="flex gap-1.5 overflow-x-auto pb-1">
+            ${cfg.categories.map(c => {
+              const active = !state.stockLowOnly && state.stockCategory === c;
+              return `<button ${active ? 'data-active-cat="1"' : ''} onclick="state.stockCategory = '${escapeHtml(c)}'; state.stockLowOnly = false; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${active ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${c === "All" ? L.all : escapeHtml(c)}</button>`;
+            }).join("")}
+            <button ${state.stockLowOnly ? 'data-active-cat="1"' : ''} onclick="state.stockLowOnly = !state.stockLowOnly; render();" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer" style="${state.stockLowOnly ? "background: var(--v-danger); color: #fff; border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${L.lowStock} (${lowCount})</button>
+          </div>
+          <div class="space-y-2.5">
+            ${filtered.length === 0 ? `<div class="rounded-2xl p-6 text-center text-xs border" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-muted);">${L.noProducts}</div>` : filtered.map(p => {
+              const meta = [p.brand, p.variant, p.category, (cfg.showExpiry && p.expiry_date) ? `${cfg.expiryTag}: ${p.expiry_date}` : "", Number(p.gst_percent || 0) > 0 ? `GST ${p.gst_percent}%` : ""].filter(Boolean).join(" • ");
+              return `
+                <div class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+                  <div class="flex items-start justify-between gap-2">
+                    <div><div class="text-sm font-bold">${escapeHtml(p.name)}</div><div class="text-xs" style="color: var(--v-muted);">${escapeHtml(meta)}</div></div>
+                    <div class="text-right">
+                      <div class="text-sm font-bold">${cur()}${p.selling_price} / ${escapeHtml(p.unit)}</div>
+                      <button onclick="openEditPriceModal('${p.id}')" class="inline-flex items-center gap-1 text-xs font-medium hover:underline cursor-pointer" style="color: var(--v-primary);">${SVG.edit}<span>${L.editPrice}</span></button>
+                    </div>
                   </div>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-semibold px-2.5 py-1 rounded-lg" style="background: ${p.is_low_stock ? "var(--v-danger-bg)" : "var(--v-success-bg)"}; color: ${p.is_low_stock ? "var(--v-danger)" : "var(--v-success)"};">${L.inStock}: ${p.stock_qty} ${escapeHtml(p.unit)}</span>
-                  <div class="flex items-center gap-1.5">
-                    <button onclick="adjustStock('${p.id}', -1, 'DAMAGE', 'Quick -1')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);" ${p.stock_qty <= 0 ? "disabled" : ""}>-1</button>
-                    <button onclick="openAdjustStockModal('${p.id}')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${L.adjust}</button>
-                    <button onclick="adjustStock('${p.id}', 10, 'RESTOCK', 'Quick +10')" class="text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">+10</button>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-lg" style="background: ${p.is_low_stock ? "var(--v-danger-bg)" : "var(--v-success-bg)"}; color: ${p.is_low_stock ? "var(--v-danger)" : "var(--v-success)"};">${L.inStock}: ${p.stock_qty} ${escapeHtml(p.unit)}</span>
+                    <div class="flex items-center gap-1">
+                      <button onclick="printBarcodeLabel('${p.id}')" title="Print Barcode Label" class="text-xs font-bold px-2 py-1.5 rounded-xl border cursor-pointer inline-flex items-center" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
+                      <button onclick="adjustStock('${p.id}', -1, 'DAMAGE', 'Quick -1')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);" ${p.stock_qty <= 0 ? "disabled" : ""}>-1</button>
+                      <button onclick="openAdjustStockModal('${p.id}')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${L.adjust}</button>
+                      <button onclick="adjustStock('${p.id}', 10, 'RESTOCK', 'Quick +10')" class="text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">+10</button>
+                    </div>
                   </div>
-                </div>
-              </div>`;
-          }).join("")}
-        </div>`;
+                </div>`;
+            }).join("")}
+          </div>`}`;
     }
 
     function renderBill() {
@@ -2363,9 +2855,12 @@
           <button onclick="state.billHistoryMode = true; render();" class="text-xs font-bold py-2 rounded-xl border cursor-pointer" style="${state.billHistoryMode ? "background: var(--v-primary); color: var(--v-primary-fg); border-color: transparent;" : "background: var(--v-card); border-color: var(--v-border);"}">${L.bills} (${state.orders.length})</button>
         </div>
         ${!state.billHistoryMode ? `
-          <div class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
-            <span style="color: var(--v-muted);">${SVG.search}</span>
-            <input id="billSearchInput" type="text" value="${escapeHtml(state.billSearch)}" oninput="state.billSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
+          <div class="flex items-center gap-2">
+            <div class="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-xl border" style="background: var(--v-card); border-color: var(--v-border);">
+              <span style="color: var(--v-muted);">${SVG.search}</span>
+              <input id="billSearchInput" type="text" value="${escapeHtml(state.billSearch)}" oninput="state.billSearch = this.value; render();" placeholder="${cfg.searchPlaceholder}" class="w-full text-sm bg-transparent outline-none" />
+            </div>
+            <button type="button" onclick="openBarcodeScanner('bill')" title="Scan Product Barcode to Add to Bill" class="p-3 rounded-xl border cursor-pointer shrink-0" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
           </div>
           <div id="billCatBar" class="flex gap-1.5 overflow-x-auto pb-1">
             ${cfg.categories.map(c => {
@@ -2450,7 +2945,19 @@
                     <input id="paidDraftInput" type="text" inputmode="decimal" dir="ltr" value="${escapeHtml(state.paidAmountDraft)}" oninput="handleBillPaidInput(this)" onfocus="this.select()" placeholder="${paidNum.toFixed(0)}" class="w-24 text-xs px-2.5 py-1.5 rounded-lg border font-bold text-right outline-none" style="background: var(--v-card); border-color: var(--v-border);" />
                   </div>
                   <span id="billKhataDueLabel" class="font-bold tabular-nums" style="color: ${dueNum > 0 ? "var(--v-danger)" : "var(--v-success)"};">${dueNum > 0 ? `Khata Due: ${cur()}${dueNum.toFixed(0)}` : "Fully Paid"}</span>
-                </div>`;
+                </div>
+                ${(state.paymentMode === "UPI" && state.shop && state.shop.upi_id) ? (() => {
+                  const qrSvg = createQrSvg(buildUpiLink(state.shop.upi_id, state.shop.shop_name, paidNum > 0 ? paidNum : finalTotal, "Shop Bill"), 3);
+                  return qrSvg ? `
+                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
+                      <div class="space-y-0.5 text-xs">
+                        <div class="font-bold inline-flex items-center gap-1" style="color: var(--v-primary);">${SVG.qr}<span>Scan &amp; Pay UPI QR</span></div>
+                        <div class="text-[11px]" style="color: var(--v-muted);">${escapeHtml(state.shop.upi_id)}</div>
+                        <div class="font-extrabold tabular-nums">${cur()}${(paidNum > 0 ? paidNum : finalTotal).toFixed(0)}</div>
+                      </div>
+                      <div class="bg-white p-1 rounded-lg border shrink-0">${qrSvg}</div>
+                    </div>` : "";
+                })() : ""}`;
             })() : ""}
             <button id="saveBillBtn" onclick="submitBill()" class="w-full text-xs font-bold px-4 py-3 rounded-xl cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2" style="background: ${state.paymentMode === "CREDIT" ? "var(--v-danger)" : "var(--v-success)"}; color: #fff;" ${(totalItems === 0 || state.savingBill) ? "disabled" : ""}>
               ${state.savingBill ? `<span class="animate-spin inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full"></span><span id="saveBillBtnText">${state.paymentMode === "CREDIT" ? "Adding Bill to Khata..." : "Saving Bill..."}</span>` : `<span id="saveBillBtnText">${state.paymentMode === "CREDIT" ? `Save Bill & Add to Khata (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})` : `Receive Payment & Create Bill (${totalItems} ${L.itemsWord} • ${cur()}${finalTotal.toFixed(0)})`}</span>`}
@@ -2598,7 +3105,12 @@
                       : `<div class="text-[11px]" style="color: var(--v-success);">This mo: ${cur()}${Number(c.this_month_spent).toFixed(0)}</div>`}
                   </div>
                 </div>
-                <button onclick="openCustomerInsights('${c.id}')" class="w-full text-xs font-semibold py-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Khata Ledger, Regular Products &amp; Monthly Buying</button>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="openCustomerInsights('${c.id}')" class="flex-1 text-xs font-semibold py-2 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Khata, Regular Items &amp; Monthly</button>
+                  ${(bal > 0 && c.phone) ? `
+                    <button onclick='sendKhataReminder("whatsapp", ${JSON.stringify(c.phone)}, ${JSON.stringify(c.name)}, ${bal})' title="Remind on WhatsApp" class="text-xs font-bold px-2.5 py-2 rounded-xl text-white cursor-pointer shrink-0" style="background: var(--v-success);">Remind</button>
+                    <button onclick='sendKhataReminder("sms", ${JSON.stringify(c.phone)}, ${JSON.stringify(c.name)}, ${bal})' title="Remind via SMS" class="text-xs font-bold px-2.5 py-2 rounded-xl border cursor-pointer shrink-0" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-primary);">SMS</button>` : ""}
+                </div>
               </div>`;
             }).join("")}
           </div>
@@ -2648,31 +3160,103 @@
       if (!d) return renderShopLoader(`Preparing ${(state.shop && state.shop.shop_name) || "shop"} insights`, "Crunching top-selling products & 7-day trend");
       const maxUnits = Math.max(1, ...d.top_demanding_products.map(x => x.units_sold));
       const maxRev = Math.max(1, ...d.revenue_trend.map(x => x.revenue));
+      const reg = state.cashRegister || { opening_cash: 0, cash_sales: 0, upi_sales: 0, card_sales: 0, credit_sales: 0, khata_cash_received: 0, khata_upi_received: 0, total_expenses: 0, cash_expenses: 0, gross_profit: 0, net_profit: 0, expected_cash_in_drawer: 0, today_closing: null };
+      const totalCgst = state.orders.filter(o => o.status === "COMPLETED").reduce((s, o) => s + Number(o.cgst_amount ?? (Number(o.tax_amount || 0) / 2)), 0);
+      const totalSgst = state.orders.filter(o => o.status === "COMPLETED").reduce((s, o) => s + Number(o.sgst_amount ?? (Number(o.tax_amount || 0) / 2)), 0);
+      const totalTaxable = state.orders.filter(o => o.status === "COMPLETED").reduce((s, o) => s + Math.max(0, Number(o.subtotal || 0) + Number(o.gift_wrap_charge || 0) - Number(o.discount_amount || 0)), 0);
+
       return `
-        <section class="rounded-2xl p-4 border space-y-3" style="background: var(--v-card); border-color: var(--v-border);">
-          <h2 class="text-sm font-bold">${L.mostDemanding}</h2>
-          ${d.top_demanding_products.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">Create bills to see product demand rankings.</p>` : d.top_demanding_products.map((item, i) => `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs"><span class="font-semibold">#${i + 1} ${escapeHtml(item.product_name)}</span><span class="tabular-nums">${item.units_sold} ${L.soldWord} • ${cur()}${Number(item.revenue_generated).toFixed(0)}</span></div>
-              <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--v-subcard);"><div class="h-full rounded-full" style="width: ${Math.round((item.units_sold / maxUnits) * 100)}%; background: var(--v-primary);"></div></div>
-            </div>`).join("")}
-        </section>
-        <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
-          <h2 class="text-sm font-bold">${L.sevenDaySales}</h2>
-          ${d.revenue_trend.map(p => `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs"><span>${p.date} (${p.orders_count})</span><span class="font-bold tabular-nums">${cur()}${Number(p.revenue).toFixed(0)}</span></div>
-              <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--v-subcard);"><div class="h-full rounded-full" style="width: ${Math.round((p.revenue / maxRev) * 100)}%; background: var(--v-blue);"></div></div>
-            </div>`).join("")}
-        </section>
-        <section class="rounded-2xl p-4 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
-          <h2 class="text-sm font-bold">${L.stockHistory}</h2>
-          ${state.stockMovements.slice(0, 15).map(m => `
-            <div class="flex items-center justify-between text-xs py-1.5 border-b last:border-b-0" style="border-color: var(--v-border);">
-              <div><div class="font-semibold">${escapeHtml(m.product_name)} (${m.movement_type})</div><div style="color: var(--v-muted);">${escapeHtml(m.note || m.sku)}</div></div>
-              <span class="font-bold tabular-nums" style="color: ${m.change_qty > 0 ? "var(--v-success)" : "var(--v-danger)"};">${m.change_qty > 0 ? "+" + m.change_qty : m.change_qty} (${m.previous_stock}→${m.new_stock})</span>
-            </div>`).join("") || `<p class="text-xs" style="color: var(--v-muted);">No stock movements yet.</p>`}
-        </section>`;
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl border" style="background: var(--v-card); border-color: var(--v-border);">
+          <button onclick="state.reportsSubTab='demand'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.reportsSubTab === 'demand' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Sales &amp; Demand</button>
+          <button onclick="state.reportsSubTab='galla'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.reportsSubTab === 'galla' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">Expenses &amp; Galla</button>
+          <button onclick="state.reportsSubTab='gst'; render();" class="text-[11px] font-bold py-2 rounded-xl cursor-pointer" style="${state.reportsSubTab === 'gst' ? "background: var(--v-primary); color: var(--v-primary-fg);" : "color: var(--v-muted);"}">GST &amp; Export</button>
+        </div>
+
+        ${state.reportsSubTab === "galla" ? `
+          <section class="rounded-2xl p-4 border space-y-3" style="background: var(--v-card); border-color: var(--v-border);">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold inline-flex items-center gap-1.5">${SVG.wallet}<span>Today's Cash Register (Galla)</span></h2>
+              <span class="text-xs font-bold" style="color: var(--v-muted);">${escapeHtml(reg.date || "")}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><div style="color:var(--v-muted);">Expected in Galla</div><div class="text-base font-extrabold tabular-nums" style="color:var(--v-primary);">${cur()}${Number(reg.expected_cash_in_drawer).toFixed(0)}</div></div>
+              <div class="p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><div style="color:var(--v-muted);">Net Profit (After Exp)</div><div class="text-base font-extrabold tabular-nums" style="color:${reg.net_profit >= 0 ? "var(--v-success)" : "var(--v-danger)"};">${cur()}${Number(reg.net_profit).toFixed(0)}</div></div>
+              <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><span style="color:var(--v-muted);">Cash Sales + Khata:</span> <strong>${cur()}${(Number(reg.cash_sales) + Number(reg.khata_cash_received)).toFixed(0)}</strong></div>
+              <div class="p-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><span style="color:var(--v-muted);">UPI / Card / Exp:</span> <strong>${cur()}${(Number(reg.upi_sales) + Number(reg.card_sales)).toFixed(0)} / -${cur()}${Number(reg.total_expenses).toFixed(0)}</strong></div>
+            </div>
+            <form onsubmit="submitCashClosing(event)" class="p-3 rounded-xl border space-y-2" style="background: var(--v-subcard); border-color: var(--v-border);">
+              <div class="text-xs font-bold">Nightly Galla Closing</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input name="openingCash" type="number" step="0.01" min="0" value="${Number(reg.opening_cash).toFixed(0)}" placeholder="Opening Cash" class="text-xs px-2.5 py-2 rounded-lg border" style="background: var(--v-card); border-color: var(--v-border);" />
+                <input name="actualCash" type="number" step="0.01" min="0" value="${Number(reg.today_closing ? reg.today_closing.actual_cash_counted : reg.expected_cash_in_drawer).toFixed(0)}" required placeholder="Counted Cash *" class="text-xs px-2.5 py-2 rounded-lg border font-bold" style="background: var(--v-card); border-color: var(--v-border);" />
+              </div>
+              <div class="flex gap-2">
+                <input name="note" value="${escapeHtml(reg.today_closing ? reg.today_closing.note : "")}" placeholder="Closing note (optional)" class="flex-1 text-xs px-2.5 py-2 rounded-lg border" style="background: var(--v-card); border-color: var(--v-border);" />
+                <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer" style="background: var(--v-success); color: #fff;">Close Day</button>
+              </div>
+              ${reg.today_closing ? `<div class="text-[11px] font-semibold" style="color: ${reg.today_closing.difference === 0 ? "var(--v-success)" : "var(--v-danger)"};">Saved closing: Counted ${cur()}${Number(reg.today_closing.actual_cash_counted).toFixed(0)} (Diff: ${reg.today_closing.difference >= 0 ? "+" : ""}${cur()}${Number(reg.today_closing.difference).toFixed(0)})</div>` : ""}
+            </form>
+          </section>
+          <form onsubmit="saveNewExpense(event)" class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+            <h3 class="text-sm font-bold">Add Daily Expense</h3>
+            <div class="grid grid-cols-12 gap-2">
+              <input name="title" required placeholder="e.g. Shop Rent, Tea, Transport" class="col-span-7 text-xs px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+              <input name="amount" type="number" step="0.01" min="1" required placeholder="Amount (${cur()})" class="col-span-5 text-xs px-3 py-2 rounded-xl border font-bold" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+            <div class="grid grid-cols-12 gap-2">
+              <select name="category" class="col-span-5 text-xs px-2.5 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);"><option>Shop Expense</option><option>Tea &amp; Snacks</option><option>Transport</option><option>Rent &amp; Bills</option><option>Staff Salary</option></select>
+              <select name="paymentMode" class="col-span-3 text-xs px-2 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);"><option value="CASH">CASH</option><option value="UPI">UPI</option></select>
+              <input name="note" placeholder="Note" class="col-span-4 text-xs px-2.5 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Save Expense</button>
+          </form>
+          <section class="rounded-2xl p-4 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
+            <h3 class="text-sm font-bold">Recent Expenses (${state.expenses.length})</h3>
+            ${state.expenses.slice(0, 15).map(e => `
+              <div class="flex items-center justify-between text-xs py-1.5 border-b last:border-b-0" style="border-color: var(--v-border);">
+                <div><div class="font-semibold">${escapeHtml(e.title)} (${escapeHtml(e.category)})</div><div style="color: var(--v-muted);">${new Date(e.created_at).toLocaleDateString()} • ${e.payment_mode}</div></div>
+                <div class="flex items-center gap-2"><span class="font-bold tabular-nums" style="color: var(--v-danger);">-${cur()}${Number(e.amount).toFixed(0)}</span><button onclick="removeExpense('${e.id}')" class="p-1 rounded border cursor-pointer" style="border-color:var(--v-border);color:var(--v-danger);">${SVG.trash}</button></div>
+              </div>`).join("") || `<p class="text-xs" style="color: var(--v-muted);">No expenses logged yet.</p>`}
+          </section>
+        ` : state.reportsSubTab === "gst" ? `
+          <section class="rounded-2xl p-4 border space-y-3" style="background: var(--v-card); border-color: var(--v-border);">
+            <h2 class="text-sm font-bold">GST Tax Summary &amp; Accountant Export</h2>
+            <p class="text-xs" style="color: var(--v-muted);">GSTIN: <strong>${escapeHtml((state.shop && state.shop.gst_number) || "Not set (add in Settings)")}</strong></p>
+            <div class="grid grid-cols-3 gap-2 text-xs text-center">
+              <div class="p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><div style="color:var(--v-muted);">Taxable</div><div class="font-extrabold tabular-nums mt-0.5">${cur()}${totalTaxable.toFixed(0)}</div></div>
+              <div class="p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><div style="color:var(--v-muted);">CGST</div><div class="font-extrabold tabular-nums mt-0.5">${cur()}${totalCgst.toFixed(2)}</div></div>
+              <div class="p-2.5 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);"><div style="color:var(--v-muted);">SGST</div><div class="font-extrabold tabular-nums mt-0.5">${cur()}${totalSgst.toFixed(2)}</div></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="downloadAccountantCsv(30)" class="inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 rounded-xl cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">${SVG.download}<span>Export 30-Day CSV</span></button>
+              <button onclick="downloadAccountantCsv(365)" class="inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 rounded-xl border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border);">${SVG.download}<span>Export Annual CSV</span></button>
+            </div>
+          </section>
+        ` : `
+          <section class="rounded-2xl p-4 border space-y-3" style="background: var(--v-card); border-color: var(--v-border);">
+            <h2 class="text-sm font-bold">${L.mostDemanding}</h2>
+            ${d.top_demanding_products.length === 0 ? `<p class="text-xs" style="color: var(--v-muted);">Create bills to see product demand rankings.</p>` : d.top_demanding_products.map((item, i) => `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs"><span class="font-semibold">#${i + 1} ${escapeHtml(item.product_name)}</span><span class="tabular-nums">${item.units_sold} ${L.soldWord} • ${cur()}${Number(item.revenue_generated).toFixed(0)}</span></div>
+                <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--v-subcard);"><div class="h-full rounded-full" style="width: ${Math.round((item.units_sold / maxUnits) * 100)}%; background: var(--v-primary);"></div></div>
+              </div>`).join("")}
+          </section>
+          <section class="rounded-2xl p-4 border space-y-2.5" style="background: var(--v-card); border-color: var(--v-border);">
+            <h2 class="text-sm font-bold">${L.sevenDaySales}</h2>
+            ${d.revenue_trend.map(p => `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs"><span>${p.date} (${p.orders_count})</span><span class="font-bold tabular-nums">${cur()}${Number(p.revenue).toFixed(0)}</span></div>
+                <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--v-subcard);"><div class="h-full rounded-full" style="width: ${Math.round((p.revenue / maxRev) * 100)}%; background: var(--v-blue);"></div></div>
+              </div>`).join("")}
+          </section>
+          <section class="rounded-2xl p-4 border space-y-2" style="background: var(--v-card); border-color: var(--v-border);">
+            <h2 class="text-sm font-bold">${L.stockHistory}</h2>
+            ${state.stockMovements.slice(0, 15).map(m => `
+              <div class="flex items-center justify-between text-xs py-1.5 border-b last:border-b-0" style="border-color: var(--v-border);">
+                <div><div class="font-semibold">${escapeHtml(m.product_name)} (${m.movement_type})</div><div style="color: var(--v-muted);">${escapeHtml(m.note || m.sku)}</div></div>
+                <span class="font-bold tabular-nums" style="color: ${m.change_qty > 0 ? "var(--v-success)" : "var(--v-danger)"};">${m.change_qty > 0 ? "+" + m.change_qty : m.change_qty} (${m.previous_stock}→${m.new_stock})</span>
+              </div>`).join("") || `<p class="text-xs" style="color: var(--v-muted);">No stock movements yet.</p>`}
+          </section>`}`;
     }
 
     let lastRenderedTab = null;
@@ -2738,6 +3322,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5">
+            ${state.installPromptReady ? `<button onclick="installSanchayApp()" title="Install Sanchay App" class="text-[11px] font-bold px-2 py-1.5 rounded-lg cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">Install</button>` : ""}
             <select onchange="state.lang = this.value; localStorage.setItem('sanchay_lang', this.value); render();" class="text-xs font-medium px-2 py-1.5 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);">
               <option value="en" ${state.lang === "en" ? "selected" : ""}>EN</option>
               <option value="hi" ${state.lang === "hi" ? "selected" : ""}>हिन्दी</option>
@@ -2805,6 +3390,27 @@
       if (document.visibilityState === "visible") verifyActiveSession();
     });
     setInterval(verifyActiveSession, 25000);
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      deferredInstallPrompt = ev;
+      state.installPromptReady = true;
+      render();
+    });
+
+    async function installSanchayApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice.catch(() => {});
+      deferredInstallPrompt = null;
+      state.installPromptReady = false;
+      render();
+    }
+
+    if ("serviceWorker" in navigator && !IS_GH_PAGES) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
 
     restoreSession();
   </script>

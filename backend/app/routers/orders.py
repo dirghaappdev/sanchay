@@ -85,6 +85,9 @@ async def create_order(
                 "product_id": str(updated_product["_id"]),
                 "sku": updated_product["sku"],
                 "product_name": updated_product["name"],
+                "hsn_code": updated_product.get("hsn_code", ""),
+                "gst_percent": round(float(updated_product.get("gst_percent", 0.0)), 2),
+                "tax_amount": 0.0,
                 "quantity": qty,
                 "unit_price": unit_price,
                 "cost_price": cost_price,
@@ -97,8 +100,23 @@ async def create_order(
     gift_wrap = round(payload.gift_wrap_charge, 2)
     discount = round(min(payload.discount_amount, subtotal + gift_wrap), 2)
     taxable_amount = max(subtotal + gift_wrap - discount, 0.0)
-    tax_pct = payload.tax_percent if payload.tax_percent is not None else float(shop.get("default_tax_percent", 0.0))
-    tax_amount = round(taxable_amount * (tax_pct / 100.0), 2)
+    has_item_gst = any(item["gst_percent"] > 0 for item in line_items)
+    if payload.tax_percent is not None:
+        tax_pct = payload.tax_percent
+        tax_amount = round(taxable_amount * (tax_pct / 100.0), 2)
+    elif has_item_gst and subtotal > 0:
+        discount_ratio = max(0.0, (subtotal - min(discount, subtotal)) / subtotal)
+        tax_amount = 0.0
+        for item in line_items:
+            item_tax = round(item["line_total"] * discount_ratio * (item["gst_percent"] / 100.0), 2)
+            item["tax_amount"] = item_tax
+            tax_amount += item_tax
+        tax_amount = round(tax_amount, 2)
+    else:
+        tax_pct = float(shop.get("default_tax_percent", 0.0))
+        tax_amount = round(taxable_amount * (tax_pct / 100.0), 2)
+    cgst_amount = round(tax_amount / 2.0, 2)
+    sgst_amount = round(tax_amount - cgst_amount, 2)
     total_amount = round(taxable_amount + tax_amount, 2)
     estimated_profit = round(taxable_amount - total_cost, 2)
 
@@ -155,6 +173,8 @@ async def create_order(
         "gift_wrap_charge": gift_wrap,
         "discount_amount": discount,
         "tax_amount": tax_amount,
+        "cgst_amount": cgst_amount,
+        "sgst_amount": sgst_amount,
         "total_amount": total_amount,
         "paid_amount": paid_amount,
         "due_amount": due_amount,

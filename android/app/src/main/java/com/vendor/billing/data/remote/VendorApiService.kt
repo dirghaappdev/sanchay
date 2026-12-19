@@ -7,15 +7,21 @@ import com.vendor.billing.data.model.AssistantCommandResponse
 import com.vendor.billing.data.model.AuthResponse
 import com.vendor.billing.data.model.Campaign
 import com.vendor.billing.data.model.CampaignCreateRequest
+import com.vendor.billing.data.model.CashRegisterSummary
 import com.vendor.billing.data.model.CustomerCreateRequest
 import com.vendor.billing.data.model.CustomerInsights
 import com.vendor.billing.data.model.CustomerSummary
+import com.vendor.billing.data.model.ExpenseCreateRequest
+import com.vendor.billing.data.model.ExpenseItem
+import com.vendor.billing.data.model.InventoryHealth
 import com.vendor.billing.data.model.LoginRequest
 import com.vendor.billing.data.model.Order
 import com.vendor.billing.data.model.OrderCreateRequest
 import com.vendor.billing.data.model.Product
 import com.vendor.billing.data.model.ProductCreateRequest
 import com.vendor.billing.data.model.ProductUpdateRequest
+import com.vendor.billing.data.model.PurchaseCreateRequest
+import com.vendor.billing.data.model.PurchaseItem
 import com.vendor.billing.data.model.ReorderItem
 import com.vendor.billing.data.model.ReorderListSaveRequest
 import com.vendor.billing.data.model.ShopProfile
@@ -123,6 +129,24 @@ interface VendorApiService {
 
     @POST("api/assistant/command")
     suspend fun executeAssistantCommand(@Body request: AssistantCommandRequest): AssistantCommandResponse
+
+    @GET("api/analytics/inventory-health")
+    suspend fun getInventoryHealth(): InventoryHealth
+
+    @GET("api/finance/expenses")
+    suspend fun getExpenses(): List<ExpenseItem>
+
+    @POST("api/finance/expenses")
+    suspend fun createExpense(@Body request: ExpenseCreateRequest): ExpenseItem
+
+    @GET("api/finance/register")
+    suspend fun getCashRegister(): CashRegisterSummary
+
+    @GET("api/finance/purchases")
+    suspend fun getPurchases(): List<PurchaseItem>
+
+    @POST("api/finance/purchases")
+    suspend fun createPurchase(@Body request: PurchaseCreateRequest): PurchaseItem
 }
 
 object ApiClient {

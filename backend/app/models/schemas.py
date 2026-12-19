@@ -168,6 +168,8 @@ class ProductCreate(BaseModel):
     category: str = Field(default="Cosmetics", max_length=80)
     unit: str = Field(default="pcs", max_length=24)
     expiry_date: Optional[str] = Field(default=None, max_length=20)
+    hsn_code: str = Field(default="", max_length=20)
+    gst_percent: float = Field(default=0.0, ge=0, le=28)
     cost_price: float = Field(..., ge=0)
     selling_price: float = Field(..., ge=0)
     stock_qty: int = Field(default=0, ge=0)
@@ -181,6 +183,8 @@ class ProductUpdate(BaseModel):
     category: Optional[str] = Field(default=None, max_length=80)
     unit: Optional[str] = Field(default=None, max_length=24)
     expiry_date: Optional[str] = Field(default=None, max_length=20)
+    hsn_code: Optional[str] = Field(default=None, max_length=20)
+    gst_percent: Optional[float] = Field(default=None, ge=0, le=28)
     cost_price: Optional[float] = Field(default=None, ge=0)
     selling_price: Optional[float] = Field(default=None, ge=0)
     low_stock_threshold: Optional[int] = Field(default=None, ge=0)
@@ -197,6 +201,8 @@ class ProductOut(BaseModel):
     category: str
     unit: str
     expiry_date: Optional[str] = None
+    hsn_code: str = ""
+    gst_percent: float = 0.0
     cost_price: float
     selling_price: float
     stock_qty: int
@@ -262,6 +268,9 @@ class OrderItemOut(BaseModel):
     product_id: str
     sku: str
     product_name: str
+    hsn_code: str = ""
+    gst_percent: float = 0.0
+    tax_amount: float = 0.0
     quantity: int
     unit_price: float
     cost_price: float
@@ -279,6 +288,8 @@ class OrderOut(BaseModel):
     gift_wrap_charge: float
     discount_amount: float
     tax_amount: float
+    cgst_amount: float = 0.0
+    sgst_amount: float = 0.0
     total_amount: float
     paid_amount: float = 0.0
     due_amount: float = 0.0
@@ -474,3 +485,116 @@ class AssistantCommandOut(BaseModel):
     updated_product: Optional[ProductOut] = None
     analytics: Optional[AnalyticsDashboardOut] = None
     suggestions: list[str] = []
+
+
+class ExpenseCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=120)
+    category: str = Field(default="Shop Expense", max_length=60)
+    amount: float = Field(..., gt=0)
+    payment_mode: PaymentMode = PaymentMode.CASH
+    note: str = Field(default="", max_length=250)
+
+
+class ExpenseOut(BaseModel):
+    id: str
+    shop_id: str
+    title: str
+    category: str
+    amount: float
+    payment_mode: PaymentMode
+    note: str
+    created_at: datetime
+
+
+class CashClosingCreate(BaseModel):
+    opening_cash: float = Field(default=0.0, ge=0)
+    actual_cash_counted: float = Field(..., ge=0)
+    note: str = Field(default="", max_length=250)
+
+
+class CashClosingOut(BaseModel):
+    id: str
+    shop_id: str
+    date: str
+    opening_cash: float
+    cash_sales: float
+    khata_cash_received: float
+    cash_expenses: float
+    expected_cash: float
+    actual_cash_counted: float
+    difference: float
+    note: str
+    created_at: datetime
+
+
+class CashRegisterSummaryOut(BaseModel):
+    date: str
+    opening_cash: float
+    cash_sales: float
+    upi_sales: float
+    card_sales: float
+    credit_sales: float
+    khata_cash_received: float
+    khata_upi_received: float
+    total_expenses: float
+    cash_expenses: float
+    gross_profit: float
+    net_profit: float
+    expected_cash_in_drawer: float
+    today_closing: Optional[CashClosingOut] = None
+
+
+class PurchaseCreate(BaseModel):
+    supplier_name: str = Field(..., min_length=2, max_length=120)
+    supplier_phone: str = Field(default="", max_length=24)
+    invoice_number: str = Field(default="", max_length=64)
+    product_id: Optional[str] = Field(default=None, max_length=64)
+    restock_qty: int = Field(default=0, ge=0)
+    items_summary: str = Field(default="", max_length=300)
+    total_amount: float = Field(..., gt=0)
+    paid_amount: float = Field(default=0.0, ge=0)
+    payment_mode: PaymentMode = PaymentMode.CASH
+    note: str = Field(default="", max_length=250)
+
+
+class PurchasePaymentCreate(BaseModel):
+    amount: float = Field(..., gt=0)
+    payment_mode: PaymentMode = PaymentMode.CASH
+    note: str = Field(default="", max_length=200)
+
+
+class PurchaseOut(BaseModel):
+    id: str
+    shop_id: str
+    supplier_name: str
+    supplier_phone: str
+    invoice_number: str
+    product_id: Optional[str] = None
+    restock_qty: int = 0
+    items_summary: str
+    total_amount: float
+    paid_amount: float
+    due_amount: float
+    payment_mode: PaymentMode
+    note: str
+    created_at: datetime
+
+
+class ExpiryProductOut(BaseModel):
+    product: ProductOut
+    days_left: int
+    status: Literal["EXPIRED", "EXPIRING_SOON"]
+
+
+class DeadStockProductOut(BaseModel):
+    product: ProductOut
+    days_since_sale: int
+    tied_capital: float
+
+
+class InventoryHealthOut(BaseModel):
+    expiring_products: list[ExpiryProductOut]
+    dead_stock_products: list[DeadStockProductOut]
+    total_expiring_count: int
+    total_dead_stock_count: int
+    total_dead_capital: float

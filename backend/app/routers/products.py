@@ -73,6 +73,8 @@ async def create_product(
         "category": payload.category.strip() or "Cosmetics",
         "unit": payload.unit.strip() or "pcs",
         "expiry_date": payload.expiry_date.strip() if payload.expiry_date else None,
+        "hsn_code": payload.hsn_code.strip().upper(),
+        "gst_percent": round(float(payload.gst_percent), 2),
         "cost_price": round(payload.cost_price, 2),
         "selling_price": round(payload.selling_price, 2),
         "stock_qty": payload.stock_qty,

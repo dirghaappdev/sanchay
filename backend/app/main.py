@@ -3,11 +3,11 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app.config import settings
 from app.database import close_database_connection, connect_to_database
-from app.routers import analytics, assistant, auth, customers, orders, products, shop
+from app.routers import analytics, assistant, auth, customers, finance, orders, products, shop
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_INDEX = STATIC_DIR / "index.html"
@@ -53,6 +53,54 @@ async def serve_logo() -> FileResponse:
     )
 
 
+@app.get("/manifest.json", include_in_schema=False)
+async def serve_pwa_manifest() -> JSONResponse:
+    return JSONResponse(
+        {
+            "name": "Sanchay — Smart Billing & Inventory",
+            "short_name": "Sanchay",
+            "description": "Smart Shop Billing, Inventory, Khata, UPI QR & AI Voice Assistant",
+            "start_url": "/",
+            "display": "standalone",
+            "background_color": "#fdf2f8",
+            "theme_color": "#db2777",
+            "icons": [
+                {"src": "/sanchay-logo.jpg", "sizes": "192x192", "type": "image/jpeg"},
+                {"src": "/sanchay-logo.jpg", "sizes": "512x512", "type": "image/jpeg"},
+            ],
+        }
+    )
+
+
+@app.get("/sw.js", include_in_schema=False)
+async def serve_service_worker() -> Response:
+    sw_code = """
+const CACHE_NAME = 'sanchay-shell-v1';
+const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/manifest.json'];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_URLS)).catch(() => {}));
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/health') return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      if (res && res.status === 200) {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(e.request, clone)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
+});
+""".strip()
+    return Response(content=sw_code, media_type="application/javascript")
+
+
 @app.get("/health", tags=["Health"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name}
@@ -65,3 +113,4 @@ app.include_router(orders.router)
 app.include_router(analytics.router)
 app.include_router(customers.router)
 app.include_router(assistant.router)
+app.include_router(finance.router)

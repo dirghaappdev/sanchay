@@ -92,6 +92,8 @@ def serialize_product(doc: dict[str, Any]) -> ProductOut:
         category=doc.get("category", "Cosmetics"),
         unit=doc.get("unit", "pcs"),
         expiry_date=doc.get("expiry_date"),
+        hsn_code=doc.get("hsn_code", ""),
+        gst_percent=float(doc.get("gst_percent", 0.0)),
         cost_price=float(doc["cost_price"]),
         selling_price=float(doc["selling_price"]),
         stock_qty=stock_qty,
@@ -122,6 +124,9 @@ def serialize_stock_movement(doc: dict[str, Any]) -> StockMovementOut:
 
 def serialize_order(doc: dict[str, Any]) -> OrderOut:
     items = [OrderItemOut(**item) for item in doc.get("items", [])]
+    tax_amt = float(doc.get("tax_amount", 0.0))
+    cgst = float(doc.get("cgst_amount", round(tax_amt / 2.0, 2)))
+    sgst = float(doc.get("sgst_amount", round(tax_amt - cgst, 2)))
     return OrderOut(
         id=str(doc["_id"]),
         shop_id=str(doc["shop_id"]),
@@ -132,7 +137,9 @@ def serialize_order(doc: dict[str, Any]) -> OrderOut:
         subtotal=float(doc["subtotal"]),
         gift_wrap_charge=float(doc.get("gift_wrap_charge", 0.0)),
         discount_amount=float(doc.get("discount_amount", 0.0)),
-        tax_amount=float(doc.get("tax_amount", 0.0)),
+        tax_amount=tax_amt,
+        cgst_amount=cgst,
+        sgst_amount=sgst,
         total_amount=float(doc["total_amount"]),
         paid_amount=float(doc.get("paid_amount", doc["total_amount"])),
         due_amount=float(doc.get("due_amount", 0.0)),

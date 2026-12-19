@@ -125,6 +125,9 @@ class FakeDatabase:
         self.campaigns = FakeCollection()
         self.reorder_drafts = FakeCollection(unique_key_tuples=(("shop_id",),))
         self.khata_transactions = FakeCollection()
+        self.expenses = FakeCollection()
+        self.cash_closings = FakeCollection(unique_key_tuples=(("shop_id", "date"),))
+        self.purchases = FakeCollection()
 
 
 class SanchayApiTests(unittest.TestCase):
@@ -158,7 +161,20 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("savingBill", web.text)
         self.assertIn("openAiAssistant", web.text)
         self.assertIn("toggleAiVoice", web.text)
+        self.assertIn("openBarcodeScanner", web.text)
+        self.assertIn("printBarcodeLabel", web.text)
+        self.assertIn("createQrSvg", web.text)
+        self.assertIn("downloadAccountantCsv", web.text)
+        self.assertIn("submitCashClosing", web.text)
         self.assertNotIn("Loading live data from backend", web.text)
+
+        manifest = self.client.get("/manifest.json")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertEqual(manifest.json()["short_name"], "Sanchay")
+
+        sw = self.client.get("/sw.js")
+        self.assertEqual(sw.status_code, 200)
+        self.assertIn("sanchay-shell", sw.text)
 
         logo = self.client.get("/sanchay-logo.jpg")
         self.assertEqual(logo.status_code, 200)
@@ -642,7 +658,7 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("name ~* $4", where_sql)
         self.assertEqual(params, ["shop123", True, 2, "lip", "lip"])
         self.assertEqual(_build_order_by(TABLE_SPECS["orders"], [("created_at", -1)]), " ORDER BY created_at DESC")
-        self.assertEqual(len(TABLE_SPECS), 9)
+        self.assertEqual(len(TABLE_SPECS), 12)
 
     def test_ai_voice_assistant_stock_billing_khata_and_analytics(self) -> None:
         signup = self.client.post(
@@ -776,6 +792,135 @@ class SanchayApiTests(unittest.TestCase):
         self.assertTrue(mr_ana.json()["success"])
         self.assertEqual(mr_ana.json()["navigate_tab"], "reports")
         self.assertIn("आजचा अहवाल", mr_ana.json()["reply"])
+
+    def test_gst_expenses_galla_suppliers_health_and_csv(self) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Vikram", "identifier": "9666777888", "password": "135790"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put(
+            "/api/shop",
+            headers=headers,
+            json={"shop_name": "Vikram Mart", "gst_number": "27ABCDE1234F1Z5", "upi_id": "vikram@upi", "invoice_prefix": "VKM"},
+        )
+
+        soon_exp = (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d")
+        prod = self.client.post(
+            "/api/products",
+            headers=headers,
+            json={
+                "sku": "FACE-01",
+                "name": "Sunscreen SPF50",
+                "hsn_code": "3304",
+                "gst_percent": 18.0,
+                "expiry_date": soon_exp,
+                "cost_price": 150,
+                "selling_price": 200,
+                "stock_qty": 10,
+            },
+        ).json()
+        self.assertEqual(prod["gst_percent"], 18.0)
+
+        # Dead stock item (never sold)
+        self.client.post(
+            "/api/products",
+            headers=headers,
+            json={"sku": "OLD-01", "name": "Old Gift Frame", "cost_price": 300, "selling_price": 450, "stock_qty": 4},
+        )
+
+        # Bill 2 units of 200 = 400 taxable + 18% GST (72 -> CGST 36 + SGST 36) = 472 total
+        order = self.client.post(
+            "/api/orders",
+            headers=headers,
+            json={"customer_name": "Sneha", "items": [{"product_id": prod["id"], "quantity": 2}], "payment_mode": "CASH"},
+        ).json()
+        self.assertEqual(order["subtotal"], 400.0)
+        self.assertEqual(order["tax_amount"], 72.0)
+        self.assertEqual(order["cgst_amount"], 36.0)
+        self.assertEqual(order["sgst_amount"], 36.0)
+        self.assertEqual(order["total_amount"], 472.0)
+
+        # Supplier purchase restocks +5 units and tracks remaining supplier Udhar
+        purchase = self.client.post(
+            "/api/finance/purchases",
+            headers=headers,
+            json={
+                "supplier_name": "Metro Distributors",
+                "invoice_number": "MD-991",
+                "product_id": prod["id"],
+                "restock_qty": 5,
+                "total_amount": 1000.0,
+                "paid_amount": 400.0,
+            },
+        )
+        self.assertEqual(purchase.status_code, 201, purchase.text)
+        self.assertEqual(purchase.json()["due_amount"], 600.0)
+        updated_prod = self.client.get(f"/api/products/{prod['id']}", headers=headers).json()
+        self.assertEqual(updated_prod["stock_qty"], 13)  # 10 - 2 + 5
+
+        settled = self.client.post(
+            f"/api/finance/purchases/{purchase.json()['id']}/pay",
+            headers=headers,
+            json={"amount": 600.0, "payment_mode": "UPI"},
+        )
+        self.assertEqual(settled.status_code, 200)
+        self.assertEqual(settled.json()["due_amount"], 0.0)
+
+        # Log daily expense and verify Galla register & closing
+        exp = self.client.post(
+            "/api/finance/expenses",
+            headers=headers,
+            json={"title": "Shop Tea & Delivery", "category": "Tea & Snacks", "amount": 100.0, "payment_mode": "CASH"},
+        )
+        self.assertEqual(exp.status_code, 201)
+
+        reg = self.client.get("/api/finance/register?opening_cash=500", headers=headers).json()
+        self.assertEqual(reg["cash_sales"], 472.0)
+        self.assertEqual(reg["total_expenses"], 100.0)
+        self.assertEqual(reg["expected_cash_in_drawer"], 872.0)  # 500 + 472 - 100
+        self.assertEqual(reg["net_profit"], 0.0)  # gross_profit (400-300=100) - 100 = 0
+
+        closing = self.client.post(
+            "/api/finance/register/close",
+            headers=headers,
+            json={"opening_cash": 500.0, "actual_cash_counted": 870.0, "note": "Night close"},
+        )
+        self.assertEqual(closing.status_code, 201)
+        self.assertEqual(closing.json()["difference"], -2.0)
+
+        # Inventory health (expiry & dead stock)
+        health = self.client.get("/api/analytics/inventory-health", headers=headers).json()
+        self.assertEqual(health["total_expiring_count"], 1)
+        self.assertEqual(health["expiring_products"][0]["product"]["sku"], "FACE-01")
+        self.assertGreaterEqual(health["total_dead_stock_count"], 1)
+
+        # CSV Export for CA
+        csv_resp = self.client.get("/api/analytics/export-csv?days=30", headers=headers)
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn("text/csv", csv_resp.headers.get("content-type", ""))
+        self.assertIn("SALE_BILL", csv_resp.text)
+        self.assertIn("EXPENSE", csv_resp.text)
+        self.assertIn("36.00", csv_resp.text)
+
+        # AI voice expense + galla command
+        ai_exp = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Add 50 courier expense", "language": "en"},
+        )
+        self.assertEqual(ai_exp.status_code, 200)
+        self.assertTrue(ai_exp.json()["mutated"])
+        ai_galla = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Show galla register", "language": "en"},
+        )
+        self.assertEqual(ai_galla.status_code, 200)
+        self.assertIn("Expected Cash in Drawer", ai_galla.json()["reply"])
 
 
 if __name__ == "__main__":
