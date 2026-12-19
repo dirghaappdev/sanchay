@@ -488,6 +488,20 @@ class AssistantCommandOut(BaseModel):
     client_action: Optional[dict[str, Any]] = None
 
 
+class AssistantLlmConfigRequest(BaseModel):
+    provider: Literal["builtin", "groq", "openrouter", "gemini", "custom_llm"] = "groq"
+    api_key: str = Field(default="", max_length=300)
+    base_url: str = Field(default="", max_length=300)
+    model: str = Field(default="", max_length=120)
+
+
+class AssistantStatusOut(BaseModel):
+    generative_enabled: bool = False
+    provider: str = "builtin"
+    model: str = "sanchay-semantic-v2"
+    key_configured_in_shop: bool = False
+
+
 class ExpenseCreate(BaseModel):
     title: str = Field(..., min_length=2, max_length=120)
     category: str = Field(default="Shop Expense", max_length=60)

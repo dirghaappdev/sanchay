@@ -15,6 +15,8 @@ from app.database import get_database
 from app.models.schemas import (
     AssistantCommandOut,
     AssistantCommandRequest,
+    AssistantLlmConfigRequest,
+    AssistantStatusOut,
     CampaignCreate,
     CashClosingCreate,
     CustomerCreate,
@@ -527,8 +529,49 @@ Available intents:
 32. "APP_SETTINGS": {"theme": "dark"|"light"|null, "language": "en"|"hi"|"mr"|null, "palette": "rose"|"ocean"|"emerald"|"sunset"|"midnight"|null}
 33. "NAVIGATE": {"tab": "home"|"stock"|"bill"|"customers"|"reports"|"settings"}
 34. "HELP_GREETING": {}
-35. "UNKNOWN": {}
+35. "CONVERSATIONAL_ANSWER": {"reply": str, "navigate_tab": "home"|"stock"|"bill"|"customers"|"reports"|null}
+36. "UNKNOWN": {}
+
+If the user asks an open-ended question (pricing advice, marketing/WhatsApp offer text, business tips, combo ideas, explanation, translation, or shop questions not covered by intents 1-34), use "CONVERSATIONAL_ANSWER" and write a warm, helpful, actionable reply in the user's UI language (en/hi/mr) grounded in the Shop Snapshot above!
 """
+
+
+def _active_llm_config(shop: dict[str, Any] | None = None) -> tuple[str, str, str, str]:
+    """Return (provider_key, api_key, base_url, model)."""
+    if shop and (shop.get("ai_api_key") or "").strip():
+        prov = (shop.get("ai_provider") or "groq").strip().lower()
+        key = str(shop["ai_api_key"]).strip()
+        if prov == "gemini":
+            return ("gemini", key, "", (shop.get("ai_model") or "").strip() or settings.gemini_model)
+        if prov == "openrouter":
+            return (
+                "openrouter",
+                key,
+                (shop.get("ai_base_url") or "").strip().rstrip("/") or "https://openrouter.ai/api/v1",
+                (shop.get("ai_model") or "").strip() or "meta-llama/llama-3.3-70b-instruct:free",
+            )
+        if prov == "custom_llm":
+            return (
+                "custom_llm",
+                key,
+                (shop.get("ai_base_url") or "").strip().rstrip("/") or "https://api.groq.com/openai/v1",
+                (shop.get("ai_model") or "").strip() or settings.groq_model,
+            )
+        return (
+            "groq",
+            key,
+            (shop.get("ai_base_url") or "").strip().rstrip("/") or "https://api.groq.com/openai/v1",
+            (shop.get("ai_model") or "").strip() or settings.groq_model,
+        )
+    if (settings.gemini_api_key or "").strip():
+        return ("gemini", settings.gemini_api_key.strip(), "", settings.gemini_model)
+    if (settings.groq_api_key or "").strip():
+        return ("groq", settings.groq_api_key.strip(), "https://api.groq.com/openai/v1", settings.groq_model)
+    if (settings.llm_api_key or "").strip():
+        base = (settings.llm_base_url or "https://api.groq.com/openai/v1").strip().rstrip("/")
+        model = (settings.llm_model or "llama-3.3-70b-versatile").strip()
+        return ("custom_llm", settings.llm_api_key.strip(), base, model)
+    return ("builtin", "", "", "sanchay-semantic-v2")
 
 
 def _call_gemini_sync(api_key: str, model: str, user_prompt: str) -> dict[str, Any] | None:
@@ -536,20 +579,58 @@ def _call_gemini_sync(api_key: str, model: str, user_prompt: str) -> dict[str, A
     payload = {
         "systemInstruction": {"parts": [{"text": _GEMINI_SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json", "maxOutputTokens": 450},
+        "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json", "maxOutputTokens": 600},
     }
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "User-Agent": "SanchayBilling/1.0"},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=6.5) as resp:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
             if resp.status != 200:
                 return None
             body = json.loads(resp.read().decode("utf-8"))
         text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
+        parsed = json.loads(text)
+        if isinstance(parsed, dict) and isinstance(parsed.get("intent"), str):
+            return parsed
+    except Exception:
+        return None
+    return None
+
+
+def _call_openai_compat_sync(base_url: str, api_key: str, model: str, user_prompt: str) -> dict[str, Any] | None:
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    payload = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 600,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": _GEMINI_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "SanchayBilling/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
+            if resp.status != 200:
+                return None
+            body = json.loads(resp.read().decode("utf-8"))
+        text = body["choices"][0]["message"]["content"].strip()
         if text.startswith("```"):
             text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
         parsed = json.loads(text)
@@ -566,20 +647,27 @@ async def _try_gemini_plan(
     products: list[dict[str, Any]],
     customers: list[dict[str, Any]],
     purchases: list[dict[str, Any]],
+    shop_summary: str = "",
+    shop: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    api_key = (settings.gemini_api_key or "").strip()
-    if not api_key:
+    provider, api_key, base_url, model = _active_llm_config(shop)
+    if provider == "builtin" or not api_key:
         return None
-    prod_lines = [f"- {p.get('name')} (SKU:{p.get('sku')}, price:{p.get('selling_price')}, stock:{p.get('stock_qty')})" for p in products[:60]]
+    prod_lines = [
+        f"- {p.get('name')} (SKU:{p.get('sku')}, cost:{p.get('cost_price')}, sell:{p.get('selling_price')}, stock:{p.get('stock_qty')})"
+        for p in products[:60]
+    ]
     cust_lines = [f"- {c.get('name')} ({c.get('phone', '')})" for c in customers[:45]]
     sup_names = sorted({p.get("supplier_name", "") for p in purchases[:30] if p.get("supplier_name")})
     user_prompt = (
-        f"UI Language: {lang}\nCommand: {raw_command}\n\n"
+        f"UI Language: {lang}\n{shop_summary}\nUser Message: {raw_command}\n\n"
         f"Products:\n" + ("\n".join(prod_lines) or "(none)") + "\n\n"
         f"Customers:\n" + ("\n".join(cust_lines) or "(none)") + "\n\n"
         f"Suppliers: {', '.join(sup_names) or '(none)'}"
     )
-    return await asyncio.to_thread(_call_gemini_sync, api_key, settings.gemini_model, user_prompt)
+    if provider == "gemini":
+        return await asyncio.to_thread(_call_gemini_sync, api_key, model, user_prompt)
+    return await asyncio.to_thread(_call_openai_compat_sync, base_url, api_key, model, user_prompt)
 
 
 # ---------------------------------------------------------------------------
@@ -815,6 +903,54 @@ def _parse_local_intent(
 # ---------------------------------------------------------------------------
 # Endpoint & Unified Action Executor
 # ---------------------------------------------------------------------------
+@router.get("/status", response_model=AssistantStatusOut)
+async def get_assistant_status(shop: dict[str, Any] = Depends(get_current_shop)) -> AssistantStatusOut:
+    provider, _, _, model = _active_llm_config(shop)
+    return AssistantStatusOut(
+        generative_enabled=provider != "builtin",
+        provider=provider,
+        model=model,
+        key_configured_in_shop=bool((shop.get("ai_api_key") or "").strip()),
+    )
+
+
+@router.put("/config", response_model=AssistantStatusOut)
+async def configure_shop_assistant_llm(
+    payload: AssistantLlmConfigRequest,
+    shop: dict[str, Any] = Depends(get_current_shop),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> AssistantStatusOut:
+    clean_key = payload.api_key.strip()
+    if payload.provider == "builtin" or not clean_key:
+        updates = {
+            "ai_provider": "builtin",
+            "ai_api_key": "",
+            "ai_base_url": "",
+            "ai_model": "",
+            "updated_at": utc_now(),
+        }
+    else:
+        updates = {
+            "ai_provider": payload.provider,
+            "ai_api_key": clean_key,
+            "ai_base_url": payload.base_url.strip(),
+            "ai_model": payload.model.strip(),
+            "updated_at": utc_now(),
+        }
+    updated_shop = await db.shops.find_one_and_update(
+        {"_id": shop["_id"]},
+        {"$set": updates},
+        return_document=ReturnDocument.AFTER,
+    )
+    provider, _, _, model = _active_llm_config(updated_shop or shop)
+    return AssistantStatusOut(
+        generative_enabled=provider != "builtin",
+        provider=provider,
+        model=model,
+        key_configured_in_shop=bool(((updated_shop or {}).get("ai_api_key") or "").strip()),
+    )
+
+
 @router.post("/command", response_model=AssistantCommandOut)
 async def execute_assistant_command(
     payload: AssistantCommandRequest,
@@ -832,7 +968,12 @@ async def execute_assistant_command(
     customers = await db.customers.find({"shop_id": shop_id}).to_list(length=500)
     purchases = await db.purchases.find({"shop_id": shop_id}).sort("created_at", -1).to_list(length=300)
 
-    ai_plan = await _try_gemini_plan(raw_cmd, lang, products, customers, purchases)
+    provider, _, _, _ = _active_llm_config(shop)
+    shop_summary = ""
+    if provider != "builtin":
+        shop_summary = f"Shop: {shop.get('shop_name', 'Shop')} ({shop.get('shop_type', '')}), Currency: {cur}"
+
+    ai_plan = await _try_gemini_plan(raw_cmd, lang, products, customers, purchases, shop_summary=shop_summary, shop=shop)
     if ai_plan and ai_plan.get("intent") and ai_plan["intent"] != "UNKNOWN":
         intent = str(ai_plan["intent"]).upper()
         args: dict[str, Any] = ai_plan.get("args") if isinstance(ai_plan.get("args"), dict) else {}
@@ -840,6 +981,17 @@ async def execute_assistant_command(
         intent, args = _parse_local_intent(raw_cmd, norm, with_nums, products, customers, purchases)
 
     # ---------------- Execute Resolved Intent ----------------
+
+    if intent == "CONVERSATIONAL_ANSWER":
+        reply_text = str(args.get("reply") or "").strip()
+        if reply_text:
+            nav = args.get("navigate_tab")
+            return AssistantCommandOut(
+                intent="CONVERSATIONAL_ANSWER",
+                reply=reply_text,
+                spoken_reply=reply_text[:240],
+                navigate_tab=nav if nav in ("home", "stock", "bill", "customers", "reports") else None,
+            )
 
     if intent == "HELP_GREETING":
         dash = await get_dashboard(date=None, demand_days=30, trend_days=7, shop=shop, db=db)

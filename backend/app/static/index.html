@@ -419,7 +419,11 @@
       aiListening: false,
       aiSpeakReplies: true,
       aiDraft: "",
-      aiMessages: []
+      aiMessages: [],
+      aiStatus: { generative_enabled: false, provider: "builtin", model: "sanchay-semantic-v2", key_configured_in_shop: false },
+      aiConfigOpen: false,
+      aiConfigProvider: "groq",
+      aiConfigSaving: false
     };
 
     function t() { return I18N[state.lang]; }
@@ -2078,6 +2082,60 @@
         });
       }
       renderAiAssistantModal();
+      api("/api/assistant/status").then(st => {
+        state.aiStatus = st;
+        if (st.provider && st.provider !== "builtin") state.aiConfigProvider = st.provider;
+        if (state.aiOpen) renderAiAssistantModal();
+      }).catch(() => {});
+    }
+
+    async function saveAiLlmConfig(e) {
+      e.preventDefault();
+      if (state.aiConfigSaving) return;
+      const f = e.target;
+      const provider = f.provider.value;
+      const apiKey = (f.apiKey ? f.apiKey.value : "").trim();
+      const baseUrl = (f.baseUrl ? f.baseUrl.value : "").trim();
+      const model = (f.model ? f.model.value : "").trim();
+      if (!apiKey) {
+        showToast("Please paste an API key from Groq, OpenRouter, or Gemini.", true);
+        return;
+      }
+      state.aiConfigSaving = true;
+      renderAiAssistantModal();
+      try {
+        const st = await api("/api/assistant/config", {
+          method: "PUT",
+          body: JSON.stringify({ provider, api_key: apiKey, base_url: baseUrl, model })
+        });
+        state.aiStatus = st;
+        state.aiConfigOpen = false;
+        showToast(`Open Generative AI active (${st.provider}: ${st.model})!`);
+      } catch (err) {
+        showToast(err.message || "Could not save AI config", true);
+      } finally {
+        state.aiConfigSaving = false;
+        renderAiAssistantModal();
+      }
+    }
+
+    async function clearAiLlmConfig() {
+      state.aiConfigSaving = true;
+      renderAiAssistantModal();
+      try {
+        const st = await api("/api/assistant/config", {
+          method: "PUT",
+          body: JSON.stringify({ provider: "builtin", api_key: "" })
+        });
+        state.aiStatus = st;
+        state.aiConfigOpen = false;
+        showToast("Switched back to Built-in Offline AI.");
+      } catch (err) {
+        showToast(err.message || "Could not reset AI config", true);
+      } finally {
+        state.aiConfigSaving = false;
+        renderAiAssistantModal();
+      }
     }
 
     function closeAiAssistant() {
@@ -2248,8 +2306,11 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5">
+                <button type="button" onclick="state.aiConfigOpen = !state.aiConfigOpen; renderAiAssistantModal();" title="Configure Open Generative LLM" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer" style="${state.aiStatus && state.aiStatus.generative_enabled ? "background: #10b981; color: #ffffff;" : "background: rgba(255,255,255,0.22); color: #ffffff;"}">
+                  <span>${state.aiStatus && state.aiStatus.generative_enabled ? `LLM: ${escapeHtml(state.aiStatus.provider)}` : "Open LLM"}</span>
+                </button>
                 <button type="button" onclick="state.aiSpeakReplies = !state.aiSpeakReplies; renderAiAssistantModal();" title="Toggle Voice Replies" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
-                  ${SVG.volume}<span>${state.aiSpeakReplies ? "Voice On" : "Muted"}</span>
+                  ${SVG.volume}<span>${state.aiSpeakReplies ? "Voice" : "Muted"}</span>
                 </button>
                 <button type="button" onclick="closeAiAssistant()" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-xs font-bold cursor-pointer">Close</button>
               </div>
@@ -2259,6 +2320,36 @@
                 <button type="button" onclick="setAiLanguage('${code}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition-all" style="${state.lang === code ? "background: #ffffff; color: var(--v-primary);" : "background: rgba(255,255,255,0.18); color: #ffffff;"}">${label}</button>`).join("")}
             </div>
           </div>
+
+          ${state.aiConfigOpen ? `
+            <form onsubmit="saveAiLlmConfig(event)" class="p-3 border-b space-y-2 text-xs shrink-0" style="background: var(--v-card); border-color: var(--v-border);">
+              <div class="flex items-center justify-between">
+                <span class="font-bold">Connect Open Generative LLM (Free)</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--v-subcard); color: var(--v-muted);">${escapeHtml((state.aiStatus && state.aiStatus.model) || "builtin")}</span>
+              </div>
+              <div class="text-[11px] flex flex-wrap gap-2" style="color: var(--v-muted);">
+                <span>Get free key:</span>
+                <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="underline font-semibold" style="color: var(--v-primary);">Groq (Llama 3.3)</a>
+                <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" class="underline font-semibold" style="color: var(--v-primary);">OpenRouter</a>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline font-semibold" style="color: var(--v-primary);">Google Gemini</a>
+              </div>
+              <select name="provider" onchange="state.aiConfigProvider = this.value; renderAiAssistantModal();" class="w-full px-2.5 py-2 rounded-xl border text-xs font-semibold" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);">
+                <option value="groq" ${state.aiConfigProvider === "groq" ? "selected" : ""}>Groq — Open Llama 3.3 70B (Free Tier)</option>
+                <option value="openrouter" ${state.aiConfigProvider === "openrouter" ? "selected" : ""}>OpenRouter — Free Open Models</option>
+                <option value="gemini" ${state.aiConfigProvider === "gemini" ? "selected" : ""}>Google Gemini 2.5 Flash (Free Tier)</option>
+                <option value="custom_llm" ${state.aiConfigProvider === "custom_llm" ? "selected" : ""}>Custom OpenAI-Compatible Endpoint</option>
+              </select>
+              <input name="apiKey" type="password" placeholder="Paste API Key (gsk_... / sk-or-... / AIza...)" required class="w-full px-2.5 py-2 rounded-xl border text-xs outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+              ${state.aiConfigProvider === "custom_llm" ? `
+                <div class="grid grid-cols-2 gap-2">
+                  <input name="baseUrl" type="text" placeholder="Base URL (https://.../v1)" class="px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+                  <input name="model" type="text" placeholder="Model name" class="px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+                </div>` : `<input name="baseUrl" type="hidden" value="" /><input name="model" type="hidden" value="" />`}
+              <div class="flex items-center gap-2">
+                <button type="submit" ${state.aiConfigSaving ? "disabled" : ""} class="flex-1 py-2 rounded-xl font-bold text-white cursor-pointer" style="background: var(--v-primary);">${state.aiConfigSaving ? "Saving..." : "Save & Activate"}</button>
+                ${state.aiStatus && state.aiStatus.key_configured_in_shop ? `<button type="button" onclick="clearAiLlmConfig()" class="px-3 py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--v-border); color: var(--v-danger);">Clear</button>` : ""}
+              </div>
+            </form>` : ""}
 
           <div id="aiChatScroll" class="flex-1 overflow-y-auto p-3.5 space-y-2.5" style="background: var(--v-subcard);">
             ${state.aiMessages.map(m => m.role === "user" ? `

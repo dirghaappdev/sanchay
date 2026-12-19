@@ -1172,6 +1172,63 @@ class SanchayApiTests(unittest.TestCase):
             self.assertTrue(res.json()["success"], f"Failed on '{cmd}': {res.text}")
             self.assertNotEqual(res.json()["intent"], "UNKNOWN", f"Returned UNKNOWN on '{cmd}'")
 
+    def test_open_generative_llm_config_and_conversational_answer(self) -> None:
+        from unittest.mock import patch
+
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Ananya", "identifier": "9222333444", "password": "112233"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put("/api/shop", headers=headers, json={"shop_name": "Ananya Gifts", "invoice_prefix": "ANG"})
+
+        st0 = self.client.get("/api/assistant/status", headers=headers)
+        self.assertEqual(st0.status_code, 200)
+        self.assertFalse(st0.json()["generative_enabled"])
+        self.assertEqual(st0.json()["provider"], "builtin")
+
+        # Configure shop-level Open Generative LLM (Groq Llama 3.3 70B)
+        cfg = self.client.put(
+            "/api/assistant/config",
+            headers=headers,
+            json={"provider": "groq", "api_key": "gsk_test_dummy_key_12345"},
+        )
+        self.assertEqual(cfg.status_code, 200, cfg.text)
+        self.assertTrue(cfg.json()["generative_enabled"])
+        self.assertEqual(cfg.json()["provider"], "groq")
+        self.assertTrue(cfg.json()["key_configured_in_shop"])
+        self.assertNotIn("gsk_test_dummy_key_12345", cfg.text)
+
+        with patch(
+            "app.routers.assistant._call_openai_compat_sync",
+            return_value={
+                "intent": "CONVERSATIONAL_ANSWER",
+                "args": {
+                    "reply": "Diwali combo idea for Ananya Gifts: pair your Matte Lipstick with Rose Water at ₹399 for 15% extra festive margin!"
+                },
+            },
+        ) as mock_llm:
+            ans = self.client.post(
+                "/api/assistant/command",
+                headers=headers,
+                json={"command": "Suggest a Diwali gift hamper combo from my shop items", "language": "en"},
+            )
+            self.assertEqual(ans.status_code, 200, ans.text)
+            self.assertTrue(ans.json()["success"])
+            self.assertEqual(ans.json()["intent"], "CONVERSATIONAL_ANSWER")
+            self.assertIn("Diwali combo idea", ans.json()["reply"])
+            mock_llm.assert_called_once()
+
+        # Clear key cleanly back to builtin
+        cleared = self.client.put(
+            "/api/assistant/config",
+            headers=headers,
+            json={"provider": "builtin", "api_key": ""},
+        )
+        self.assertEqual(cleared.status_code, 200)
+        self.assertFalse(cleared.json()["generative_enabled"])
+
 
 if __name__ == "__main__":
     unittest.main()

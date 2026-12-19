@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_model: str = ""
 
     @property
     def effective_postgres_uri(self) -> str:
