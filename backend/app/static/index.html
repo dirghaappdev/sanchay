@@ -2180,6 +2180,8 @@
             state.darkMode = !!act.dark;
             localStorage.setItem("sanchay_dark", state.darkMode ? "1" : "0");
             render();
+          } else if (act.type === "set_palette" && act.palette) {
+            selectPalette(act.palette);
           } else if (act.type === "set_lang" && act.lang) {
             setAiLanguage(act.lang);
           } else if (act.type === "download_csv") {

@@ -1114,6 +1114,64 @@ class SanchayApiTests(unittest.TestCase):
             self.assertEqual(gem.json()["intent"], "KHATA_PAYMENT")
             self.assertIn("150", gem.json()["reply"])
 
+    def test_ai_unseen_natural_conversational_queries(self) -> None:
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Kavita", "identifier": "9333444555", "password": "246813"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put("/api/shop", headers=headers, json={"shop_name": "Kavita Gift & Cosmetics", "invoice_prefix": "KGC"})
+        self.client.post(
+            "/api/products",
+            headers=headers,
+            json={"sku": "KAJ-01", "name": "Eye Kajal", "brand": "Lakme", "category": "Cosmetics", "cost_price": 80, "selling_price": 180, "stock_qty": 15},
+        )
+
+        # Unfed conversational phrasing: "add a new product called Face Mist for 199 rupees 15 pcs"
+        r1 = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Please add a new product called Face Mist for 199 rupees 15 pcs", "language": "en"},
+        )
+        self.assertEqual(r1.status_code, 200, r1.text)
+        self.assertEqual(r1.json()["intent"], "CREATE_PRODUCT")
+        self.assertEqual(r1.json()["updated_product"]["name"], "Face Mist")
+        self.assertEqual(r1.json()["updated_product"]["selling_price"], 199.0)
+        self.assertEqual(r1.json()["updated_product"]["stock_qty"], 15)
+
+        # Natural spoken billing without the word 'bill': "Sneha bought 2 Eye Kajal"
+        r2 = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Sneha bought 2 Eye Kajal", "language": "en"},
+        )
+        self.assertEqual(r2.status_code, 200, r2.text)
+        self.assertEqual(r2.json()["intent"], "CREATE_BILL")
+        self.assertEqual(r2.json()["order"]["customer_name"], "Sneha")
+        self.assertEqual(r2.json()["order"]["total_amount"], 360.0)
+
+        # Conversational earning question in Marathi / English
+        for lang, cmd in (
+            ("en", "How much money did I earn today?"),
+            ("mr", "आज किती धंदा झाला?"),
+            ("en", "Which product gives highest margin?"),
+            ("en", "What products are under 190 rupees?"),
+            ("en", "Show all Lakme items"),
+            ("en", "Total inventory value in my shop"),
+            ("en", "Who owes me money?"),
+            ("en", "List all customers"),
+            ("en", "Spent 120 on petrol"),
+            ("mr", "विजेचे बिल ५०० भरले"),
+            ("en", "Check Eye Kajal"),
+            ("en", "Change color to ocean palette"),
+            ("en", "Hello what can you do"),
+        ):
+            res = self.client.post("/api/assistant/command", headers=headers, json={"command": cmd, "language": lang})
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertTrue(res.json()["success"], f"Failed on '{cmd}': {res.text}")
+            self.assertNotEqual(res.json()["intent"], "UNKNOWN", f"Returned UNKNOWN on '{cmd}'")
+
 
 if __name__ == "__main__":
     unittest.main()
