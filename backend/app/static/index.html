@@ -1191,6 +1191,37 @@
       }
     }
 
+    async function lookupBarcodeIntoAddForm(rawCode) {
+      const form = document.getElementById("addProductForm");
+      const skuInp = form && form.sku ? form.sku : null;
+      const code = String(rawCode !== undefined ? rawCode : (skuInp ? skuInp.value : "")).trim();
+      if (!code) {
+        showToast("Enter or scan a barcode/SKU first.", true);
+        return;
+      }
+      const noteEl = document.getElementById("barcodeLookupNote");
+      if (noteEl) noteEl.textContent = "Looking up barcode details...";
+      try {
+        const res = await api(`/api/products/barcode-lookup?code=${encodeURIComponent(code)}`);
+        if (form) {
+          if (res.name && !form.name.value.trim()) form.name.value = res.name;
+          if (res.brand && !form.brand.value.trim()) form.brand.value = res.brand;
+          if (res.variant && !form.variant.value.trim()) form.variant.value = res.variant;
+          if (res.hsn_code && form.hsnCode && !form.hsnCode.value.trim()) form.hsnCode.value = res.hsn_code;
+          if (res.selling_price !== null && res.selling_price !== undefined && !form.sellingPrice.value) {
+            form.sellingPrice.value = res.selling_price;
+          }
+          if (res.cost_price !== null && res.cost_price !== undefined && !form.costPrice.value) {
+            form.costPrice.value = res.cost_price;
+          }
+        }
+        if (noteEl) noteEl.textContent = res.note || (res.found ? "Details filled!" : "Enter details & MRP below.");
+        showToast(res.found ? `Found: ${res.name || code}` : "Barcode ready — enter name & price");
+      } catch (err) {
+        if (noteEl) noteEl.textContent = "Ready to save barcode.";
+      }
+    }
+
     function applyScannedCode(rawCode, mode) {
       const code = String(rawCode || "").trim();
       if (!code) return;
@@ -1200,10 +1231,11 @@
         closeModal();
         if (inp) {
           inp.value = code.toUpperCase();
+          lookupBarcodeIntoAddForm(code);
         } else {
           openAddProductModal(code.toUpperCase());
+          setTimeout(() => lookupBarcodeIntoAddForm(code), 80);
         }
-        showToast(`Scanned code: ${code.toUpperCase()}`);
         return;
       }
       closeModal();
@@ -1852,7 +1884,7 @@
       const cfg = getShopProfileConfig();
       const cats = cfg.categories.filter(c => c !== "All");
       h.innerHTML = `
-        <form onsubmit="saveNewProduct(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl max-h-[90vh] overflow-y-auto" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
+        <form id="addProductForm" onsubmit="saveNewProduct(event)" class="w-full max-w-sm rounded-2xl p-4 space-y-2.5 border shadow-xl max-h-[90vh] overflow-y-auto" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold">${t().addItem}</h3><button type="button" onclick="closeModal()" class="text-xs cursor-pointer" style="color: var(--v-muted);">Close</button></div>
           <div class="space-y-1">
             <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">Product Name *</label>
@@ -1872,9 +1904,11 @@
             <div class="space-y-1">
               <label class="block text-[11px] font-semibold" style="color: var(--v-muted);">SKU / Barcode *</label>
               <div class="flex gap-1">
-                <input name="sku" value="${escapeHtml(prefillSku)}" placeholder="e.g. ITEM-01" required class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
-                <button type="button" onclick="openBarcodeScanner('sku')" title="Scan Barcode" class="px-2.5 rounded-xl border cursor-pointer shrink-0 inline-flex items-center" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
+                <input name="sku" value="${escapeHtml(prefillSku)}" placeholder="e.g. 8901030..." required class="w-full text-sm px-3 py-2 rounded-xl border" style="background: var(--v-subcard); border-color: var(--v-border);" />
+                <button type="button" onclick="openBarcodeScanner('sku')" title="Scan Camera Barcode" class="px-2 rounded-xl border cursor-pointer shrink-0 inline-flex items-center" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">${SVG.barcode}</button>
+                <button type="button" onclick="lookupBarcodeIntoAddForm()" title="Auto-fill Name & Brand" class="text-[11px] font-bold px-2 rounded-xl border cursor-pointer shrink-0" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Lookup</button>
               </div>
+              <p id="barcodeLookupNote" class="text-[10px]" style="color: var(--v-muted);">Scan or enter retail barcode &amp; tap Lookup to auto-fill.</p>
             </div>
             ${cfg.showExpiry ? `
             <div class="space-y-1">

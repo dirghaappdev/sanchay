@@ -166,6 +166,7 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("createQrSvg", web.text)
         self.assertIn("downloadAccountantCsv", web.text)
         self.assertIn("submitCashClosing", web.text)
+        self.assertIn("lookupBarcodeIntoAddForm", web.text)
         self.assertNotIn("Loading live data from backend", web.text)
 
         manifest = self.client.get("/manifest.json")
@@ -921,6 +922,49 @@ class SanchayApiTests(unittest.TestCase):
         )
         self.assertEqual(ai_galla.status_code, 200)
         self.assertIn("Expected Cash in Drawer", ai_galla.json()["reply"])
+
+        # Barcode lookup: shop SKU match, embedded QR payload, and mocked external catalog
+        from unittest.mock import patch
+        from urllib.parse import quote
+
+        shop_lookup = self.client.get("/api/products/barcode-lookup?code=FACE-01", headers=headers)
+        self.assertEqual(shop_lookup.status_code, 200)
+        self.assertTrue(shop_lookup.json()["found"])
+        self.assertEqual(shop_lookup.json()["source"], "shop_inventory")
+        self.assertEqual(shop_lookup.json()["selling_price"], 200.0)
+
+        qr_lookup = self.client.get(
+            "/api/products/barcode-lookup?code=" + quote('{"name":"Herbal Shampoo","brand":"Biotique","price":249}'),
+            headers=headers,
+        )
+        self.assertEqual(qr_lookup.status_code, 200)
+        self.assertTrue(qr_lookup.json()["found"])
+        self.assertEqual(qr_lookup.json()["source"], "qr_payload")
+        self.assertEqual(qr_lookup.json()["name"], "Herbal Shampoo")
+        self.assertEqual(qr_lookup.json()["selling_price"], 249.0)
+
+        with patch(
+            "app.routers.products._lookup_external_barcode_sync",
+            return_value={
+                "source": "openbeautyfacts",
+                "name": "Moisturizing Lip Balm",
+                "brand": "Nivea",
+                "variant": "4.8g",
+                "category_hint": "Lip care",
+                "note": "Auto-filled from openbeautyfacts.",
+            },
+        ):
+            ext_lookup = self.client.get("/api/products/barcode-lookup?code=8901030123456", headers=headers)
+            self.assertEqual(ext_lookup.status_code, 200)
+            self.assertTrue(ext_lookup.json()["found"])
+            self.assertEqual(ext_lookup.json()["name"], "Moisturizing Lip Balm")
+            self.assertEqual(ext_lookup.json()["brand"], "Nivea")
+
+        with patch("app.routers.products._lookup_external_barcode_sync", return_value=None):
+            in_prefix = self.client.get("/api/products/barcode-lookup?code=8901030999999", headers=headers)
+            self.assertEqual(in_prefix.status_code, 200)
+            self.assertFalse(in_prefix.json()["found"])
+            self.assertIn("890", in_prefix.json()["note"])
 
 
 if __name__ == "__main__":

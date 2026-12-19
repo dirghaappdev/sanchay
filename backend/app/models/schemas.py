@@ -598,3 +598,19 @@ class InventoryHealthOut(BaseModel):
     total_expiring_count: int
     total_dead_stock_count: int
     total_dead_capital: float
+
+
+class BarcodeLookupOut(BaseModel):
+    found: bool
+    code: str
+    source: str = ""
+    name: str = ""
+    brand: str = ""
+    variant: str = ""
+    category_hint: str = ""
+    unit: str = "pcs"
+    selling_price: Optional[float] = None
+    cost_price: Optional[float] = None
+    hsn_code: str = ""
+    gst_percent: float = 0.0
+    note: str = ""

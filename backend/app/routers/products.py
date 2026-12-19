@@ -1,4 +1,9 @@
+import asyncio
+import json
+import re
 from typing import Any
+import urllib.error
+import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -7,6 +12,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.database import get_database
 from app.models.schemas import (
+    BarcodeLookupOut,
     MovementType,
     ProductCreate,
     ProductOut,
@@ -215,6 +221,158 @@ async def save_reorder_list(
             {"shop_id": shop_id, "items": items_data, "updated_at": now}
         )
     return await get_reorder_list(shop=shop, db=db)
+
+
+def _extract_embedded_qr_fields(raw_code: str) -> dict[str, Any] | None:
+    text = raw_code.strip()
+    if text.startswith("{") and text.endswith("}"):
+        try:
+            obj = json.loads(text)
+            if isinstance(obj, dict) and (obj.get("name") or obj.get("product")):
+                price = obj.get("price") or obj.get("mrp") or obj.get("selling_price")
+                return {
+                    "source": "qr_payload",
+                    "name": str(obj.get("name") or obj.get("product") or "").strip(),
+                    "brand": str(obj.get("brand") or "").strip(),
+                    "variant": str(obj.get("variant") or obj.get("size") or "").strip(),
+                    "selling_price": float(price) if price is not None else None,
+                    "note": "Extracted directly from QR payload.",
+                }
+        except Exception:
+            pass
+    mrp_match = re.search(r"(?:mrp|price|rs\.?|₹)\s*[:=\-]?\s*(\d+(?:\.\d{1,2})?)", text, re.IGNORECASE)
+    name_match = re.search(r"(?:name|item|product)\s*[:=\-]\s*([^|\n,;]+)", text, re.IGNORECASE)
+    if mrp_match or name_match:
+        return {
+            "source": "qr_payload",
+            "name": name_match.group(1).strip() if name_match else "",
+            "brand": "",
+            "variant": "",
+            "selling_price": float(mrp_match.group(1)) if mrp_match else None,
+            "note": "Extracted from QR label text.",
+        }
+    return None
+
+
+def _fetch_json_sync(url: str, timeout: float = 4.0) -> dict[str, Any] | None:
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "SanchayBilling/1.0 (+https://sanchay-billing-api.onrender.com)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _lookup_external_barcode_sync(clean_code: str) -> dict[str, Any] | None:
+    if not re.fullmatch(r"\d{8,14}", clean_code):
+        return None
+
+    for source_name, url in (
+        ("openbeautyfacts", f"https://world.openbeautyfacts.org/api/v2/product/{clean_code}.json"),
+        ("openfoodfacts", f"https://world.openfoodfacts.org/api/v2/product/{clean_code}.json"),
+    ):
+        data = _fetch_json_sync(url)
+        if data and data.get("status") == 1 and isinstance(data.get("product"), dict):
+            p = data["product"]
+            name = (p.get("product_name") or p.get("product_name_en") or p.get("generic_name") or "").strip()
+            brand = (p.get("brands") or "").split(",")[0].strip()
+            variant = (p.get("quantity") or "").strip()
+            cats = (p.get("categories") or "").split(",")[0].strip()
+            if name:
+                return {
+                    "source": source_name,
+                    "name": name[:120],
+                    "brand": brand[:80],
+                    "variant": variant[:80],
+                    "category_hint": cats[:80],
+                    "note": f"Auto-filled from {source_name}. Enter local MRP / selling price.",
+                }
+
+    upc_data = _fetch_json_sync(f"https://api.upcitemdb.org/prod/trial/lookup?upc={clean_code}")
+    if upc_data and upc_data.get("code") == "OK" and upc_data.get("items"):
+        item = upc_data["items"][0]
+        name = (item.get("title") or "").strip()
+        brand = (item.get("brand") or "").strip()
+        size = (item.get("size") or item.get("weight") or "").strip()
+        if name:
+            return {
+                "source": "upcitemdb",
+                "name": name[:120],
+                "brand": brand[:80],
+                "variant": size[:80],
+                "category_hint": (item.get("category") or "")[:80],
+                "note": "Auto-filled from UPC catalog. Verify selling price before saving.",
+            }
+    return None
+
+
+@router.get("/barcode-lookup", response_model=BarcodeLookupOut)
+async def lookup_barcode_details(
+    code: str = Query(..., min_length=1, max_length=500),
+    shop: dict[str, Any] = Depends(get_current_shop),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> BarcodeLookupOut:
+    raw = code.strip()
+    clean_upper = raw.upper()
+    shop_id = str(shop["_id"])
+
+    existing = await db.products.find_one({"shop_id": shop_id, "sku": clean_upper, "is_active": True})
+    if existing:
+        p_out = serialize_product(existing)
+        return BarcodeLookupOut(
+            found=True,
+            code=clean_upper,
+            source="shop_inventory",
+            name=p_out.name,
+            brand=p_out.brand,
+            variant=p_out.variant,
+            category_hint=p_out.category,
+            unit=p_out.unit,
+            selling_price=p_out.selling_price,
+            cost_price=p_out.cost_price,
+            hsn_code=p_out.hsn_code,
+            gst_percent=p_out.gst_percent,
+            note="Already exists in your shop inventory.",
+        )
+
+    embedded = _extract_embedded_qr_fields(raw)
+    if embedded:
+        return BarcodeLookupOut(
+            found=True,
+            code=clean_upper[:64],
+            source=embedded["source"],
+            name=embedded.get("name", ""),
+            brand=embedded.get("brand", ""),
+            variant=embedded.get("variant", ""),
+            selling_price=embedded.get("selling_price"),
+            note=embedded.get("note", ""),
+        )
+
+    digits_only = re.sub(r"\D", "", raw)
+    ext = await asyncio.to_thread(_lookup_external_barcode_sync, digits_only)
+    if ext:
+        return BarcodeLookupOut(
+            found=True,
+            code=digits_only or clean_upper,
+            source=ext["source"],
+            name=ext.get("name", ""),
+            brand=ext.get("brand", ""),
+            variant=ext.get("variant", ""),
+            category_hint=ext.get("category_hint", ""),
+            note=ext.get("note", ""),
+        )
+
+    hint = (
+        "Valid GS1 India retail barcode (890...), not listed in public catalog yet — enter name & MRP once to save."
+        if digits_only.startswith("890") and len(digits_only) == 13
+        else "Standard barcodes only store a code (not MRP). Enter name & MRP once to save it in Sanchay."
+    )
+    return BarcodeLookupOut(found=False, code=clean_upper, source="none", note=hint)
 
 
 @router.get("/{product_id}", response_model=ProductOut)
