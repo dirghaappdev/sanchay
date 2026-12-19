@@ -575,31 +575,39 @@ def _active_llm_config(shop: dict[str, Any] | None = None) -> tuple[str, str, st
 
 
 def _call_gemini_sync(api_key: str, model: str, user_prompt: str) -> dict[str, Any] | None:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = {
         "systemInstruction": {"parts": [{"text": _GEMINI_SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json", "maxOutputTokens": 600},
     }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "SanchayBilling/1.0"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=8.0) as resp:
-            if resp.status != 200:
-                return None
-            body = json.loads(resp.read().decode("utf-8"))
-        text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
-        if text.startswith("```"):
-            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
-        parsed = json.loads(text)
-        if isinstance(parsed, dict) and isinstance(parsed.get("intent"), str):
-            return parsed
-    except Exception:
-        return None
+    models_to_try = [model]
+    if model != "gemini-flash-lite-latest":
+        models_to_try.append("gemini-flash-lite-latest")
+    for m in models_to_try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+                "User-Agent": "SanchayBilling/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                if resp.status != 200:
+                    continue
+                body = json.loads(resp.read().decode("utf-8"))
+            text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if text.startswith("```"):
+                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
+            parsed = json.loads(text)
+            if isinstance(parsed, dict) and isinstance(parsed.get("intent"), str):
+                return parsed
+        except Exception:
+            continue
     return None
 
 

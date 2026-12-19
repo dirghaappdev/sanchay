@@ -2336,10 +2336,10 @@
               <select name="provider" onchange="state.aiConfigProvider = this.value; renderAiAssistantModal();" class="w-full px-2.5 py-2 rounded-xl border text-xs font-semibold" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);">
                 <option value="groq" ${state.aiConfigProvider === "groq" ? "selected" : ""}>Groq — Open Llama 3.3 70B (Free Tier)</option>
                 <option value="openrouter" ${state.aiConfigProvider === "openrouter" ? "selected" : ""}>OpenRouter — Free Open Models</option>
-                <option value="gemini" ${state.aiConfigProvider === "gemini" ? "selected" : ""}>Google Gemini 2.5 Flash (Free Tier)</option>
+                <option value="gemini" ${state.aiConfigProvider === "gemini" ? "selected" : ""}>Google Gemini 3.5 Flash Lite (Free Tier)</option>
                 <option value="custom_llm" ${state.aiConfigProvider === "custom_llm" ? "selected" : ""}>Custom OpenAI-Compatible Endpoint</option>
               </select>
-              <input name="apiKey" type="password" placeholder="Paste API Key (gsk_... / sk-or-... / AIza...)" required class="w-full px-2.5 py-2 rounded-xl border text-xs outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+              <input name="apiKey" type="password" placeholder="Paste API Key (AQ.... / AIza... / gsk_... / sk-or-...)" required class="w-full px-2.5 py-2 rounded-xl border text-xs outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
               ${state.aiConfigProvider === "custom_llm" ? `
                 <div class="grid grid-cols-2 gap-2">
                   <input name="baseUrl" type="text" placeholder="Base URL (https://.../v1)" class="px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     jwt_expire_hours: int = 24 * 30
     cors_origins: str = "*"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     llm_api_key: str = ""
