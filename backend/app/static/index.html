@@ -2003,11 +2003,11 @@
 
     const AI_STRINGS = {
       en: {
-        welcome: (shopName) => `Namaste! I'm Sanchay AI for ${shopName}. Tap the Mic and speak in English, Hindi, or Marathi—I can update stock, issue bills, check Khata, or show daily analytics.`,
-        chips: (p) => ["Show today's daily analytics", "Show low stock items", `Add 15 ${p} to stock`, `Create bill for 1 ${p}`],
-        listening: "Listening (English)... Speak stock, bill, or analytics command",
+        welcome: (shopName) => `Namaste! I'm Sanchay AI for ${shopName}. Speak or type anything in English, हिन्दी, or मराठी—billing, cancel last bill, add products, expenses, Galla closing, Khata reminders, suppliers, offers & CSV reports.`,
+        chips: (p) => ["Show today's daily analytics", "Show low stock items", "Check Galla cash register", "Send Khata reminder", "Log 50 rs chai expense", `Create bill for 1 ${p}`],
+        listening: "Listening (English)... Speak any shop command",
         tapStop: "Tap Mic",
-        placeholder: "Speak or type: Add 20 lipstick, Bill 2...",
+        placeholder: "Speak or type: Bill 2 lipstick, 200 chai expense, close galla...",
         executing: "Executing instruction...",
         salesLbl: "Today's Sales",
         profitLbl: "Est. Profit",
@@ -2016,11 +2016,11 @@
         goBtn: "Go"
       },
       hi: {
-        welcome: (shopName) => `नमस्ते! मैं ${shopName} के लिए संचय AI हूँ। माइक दबाएं और हिंदी में बोलें—मैं स्टॉक अपडेट, बिल बनाना, खाता और आज की बिक्री सब कर सकता हूँ।`,
-        chips: (p) => ["आज की बिक्री और मुनाफा दिखाओ", "कम स्टॉक आइटम दिखाओ", `15 ${p} स्टॉक में जोड़ो`, `1 ${p} का बिल बनाओ`],
-        listening: "सुन रहा हूँ (हिन्दी)... स्टॉक, बिल या बिक्री बोलें",
+        welcome: (shopName) => `नमस्ते! मैं ${shopName} के लिए संचय AI हूँ। हिंदी में बोलें या लिखें—बिल बनाना/रद्द करना, नया प्रोडक्ट, खर्च, गल्ला बंद करना, उधार रिमाइंडर, ऑफर या CSV रिपोर्ट सब यहाँ से करें।`,
+        chips: (p) => ["आज की बिक्री बताओ", "गल्ला हिसाब दिखाओ", "खाता रिमाइंडर भेजो", "50 रुपये चाय खर्च लिखो", "कम स्टॉक दिखाओ", `1 ${p} का बिल बनाओ`],
+        listening: "सुन रहा हूँ (हिन्दी)... कोई भी निर्देश बोलें",
         tapStop: "माइक दबाएं",
-        placeholder: "बोलें या लिखें: 20 लिपस्टिक स्टॉक में जोड़ो...",
+        placeholder: "बोलें या लिखें: 2 लिपस्टिक का बिल बनाओ, 200 खर्च लिखो...",
         executing: "निर्देश पूरा किया जा रहा है...",
         salesLbl: "आज की बिक्री",
         profitLbl: "अनुमानित मुनाफा",
@@ -2029,11 +2029,11 @@
         goBtn: "भेजें"
       },
       mr: {
-        welcome: (shopName) => `नमस्कार! मी ${shopName} साठी संचय AI आहे। माइक दाबा आणि मराठीत बोला—मी स्टॉक अपडेट, बिल बनवणे, खाते आणि आजची विक्री सर्व करू शकतो.`,
-        chips: (p) => ["आजची विक्री आणि नफा दाखवा", "कमी स्टॉक दाखवा", `15 ${p} स्टॉकमध्ये वाढवा`, `1 ${p} चे बिल बनवा`],
-        listening: "ऐकत आहे (मराठी)... स्टॉक, बिल किंवा विक्री बोला",
+        welcome: (shopName) => `नमस्कार! मी ${shopName} साठी संचय AI आहे। मराठीत बोला किंवा लिहा—बिल बनवणे/रद्द करणे, नवीन प्रॉडक्ट, खर्च, गल्ला बंद करणे, उधारी रिमाइंडर, ऑफर किंवा CSV रिपोर्ट सर्व इथून करा.`,
+        chips: (p) => ["आजची विक्री दाखवा", "गल्ला हिशोब दाखवा", "खाते रिमाइंडर पाठवा", "50 रुपये चहा खर्च लिहा", "कमी स्टॉक दाखवा", `1 ${p} चे बिल बनवा`],
+        listening: "ऐकत आहे (मराठी)... कोणतीही सूचना बोला",
         tapStop: "माइक दाबा",
-        placeholder: "बोला किंवा लिहा: 20 लिपस्टिक स्टॉकमध्ये वाढवा...",
+        placeholder: "बोला किंवा लिहा: 2 लिपस्टिकचे बिल बनवा, 200 खर्च लिहा...",
         executing: "सूचना पूर्ण करत आहे...",
         salesLbl: "आजची विक्री",
         profitLbl: "अंदाजे नफा",
@@ -2168,10 +2168,32 @@
           order: res.order,
           analytics: res.analytics,
           updated_product: res.updated_product,
-          suggestions: res.suggestions || []
+          suggestions: res.suggestions || [],
+          client_action: res.client_action || null
         });
         if (res.mutated) {
           await refreshAll();
+        }
+        if (res.client_action) {
+          const act = res.client_action;
+          if (act.type === "set_theme") {
+            state.darkMode = !!act.dark;
+            localStorage.setItem("sanchay_dark", state.darkMode ? "1" : "0");
+            render();
+          } else if (act.type === "set_lang" && act.lang) {
+            setAiLanguage(act.lang);
+          } else if (act.type === "download_csv") {
+            await downloadAccountantCsv(act.days || 30);
+          } else if (act.type === "open_whatsapp" && act.message) {
+            window._lastAiWhatsappAction = act;
+          } else if (act.type === "subtab") {
+            if (act.stockSubTab) state.stockSubTab = act.stockSubTab;
+            if (act.custSubTab) state.custSubTab = act.custSubTab;
+            if (act.reportsSubTab) state.reportsSubTab = act.reportsSubTab;
+          } else if (act.type === "open_settings") {
+            state.editingShop = true;
+            closeAiAssistant();
+          }
         }
         if (res.navigate_tab) {
           state.activeTab = res.navigate_tab;
@@ -2274,6 +2296,12 @@
                         <div style="color: var(--v-muted);">${copy.lowLbl}</div>
                         <div class="font-bold" style="color: ${m.analytics.daily_summary.low_stock_products_count > 0 ? "var(--v-danger)" : "var(--v-success)"};">${m.analytics.daily_summary.low_stock_products_count}</div>
                       </div>
+                    </div>` : ""}
+                  ${m.client_action && m.client_action.type === "open_whatsapp" ? `
+                    <div class="mt-2 p-2.5 rounded-xl border space-y-1.5" style="background: var(--v-subcard); border-color: var(--v-border);">
+                      <div class="text-[11px] font-bold">${escapeHtml(m.client_action.customer_name || "")} • ${cur()}${Number(m.client_action.amount || 0).toFixed(0)}</div>
+                      <div class="text-[11px] opacity-80">${escapeHtml(m.client_action.message || "")}</div>
+                      <button type="button" onclick="openWhatsApp('${escapeHtml(m.client_action.phone || "")}', window._lastAiWhatsappAction ? window._lastAiWhatsappAction.message : 'Payment Reminder')" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg text-white cursor-pointer" style="background: var(--v-success);">${SVG.share}<span>Send WhatsApp Reminder</span></button>
                     </div>` : ""}
                   ${m.navigate_tab ? `
                     <button type="button" onclick="state.activeTab='${m.navigate_tab}'; closeAiAssistant(); render();" class="mt-2 text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">View ${m.navigate_tab.toUpperCase()} →</button>` : ""}

@@ -451,7 +451,28 @@ class VendorViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     }
                     if (res.mutated) refreshAll()
-                    res.navigateTab?.let(onNavigateTab)
+                    res.clientAction?.let { act ->
+                        when (act["type"]?.toString()) {
+                            "set_lang" -> when (act["lang"]?.toString()) {
+                                "hi" -> setLanguage(com.vendor.billing.ui.i18n.AppLanguage.HINDI)
+                                "mr" -> setLanguage(com.vendor.billing.ui.i18n.AppLanguage.MARATHI)
+                                "en" -> setLanguage(com.vendor.billing.ui.i18n.AppLanguage.ENGLISH)
+                            }
+                            "set_theme" -> {
+                                val dark = act["dark"] == true || act["dark"]?.toString() == "true"
+                                _uiState.update { it.copy(isDarkTheme = dark) }
+                            }
+                        }
+                    }
+                    res.navigateTab?.let { rawTab ->
+                        val mappedTab = when (rawTab.lowercase()) {
+                            "products" -> "stock"
+                            "billing" -> "bill"
+                            "analytics", "reorder", "finance" -> "reports"
+                            else -> rawTab.lowercase()
+                        }
+                        onNavigateTab(mappedTab)
+                    }
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(isAiBusy = false, errorMessage = err.message ?: "Assistant request failed") }

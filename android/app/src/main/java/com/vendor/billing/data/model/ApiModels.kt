@@ -334,7 +334,8 @@ data class AssistantCommandResponse(
     val order: Order? = null,
     @SerializedName("updated_product") val updatedProduct: Product? = null,
     val analytics: AnalyticsDashboard? = null,
-    val suggestions: List<String> = emptyList()
+    val suggestions: List<String> = emptyList(),
+    @SerializedName("client_action") val clientAction: Map<String, Any>? = null
 )
 
 data class ExpenseItem(

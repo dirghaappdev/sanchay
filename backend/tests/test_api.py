@@ -966,6 +966,154 @@ class SanchayApiTests(unittest.TestCase):
             self.assertFalse(in_prefix.json()["found"])
             self.assertIn("890", in_prefix.json()["note"])
 
+    def test_ai_full_app_multilingual_and_gemini_planner(self) -> None:
+        from unittest.mock import patch
+        from app.config import settings
+
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Meera", "identifier": "9444555666", "password": "135790"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        self.client.put("/api/shop", headers=headers, json={"shop_name": "Meera Cosmetics", "invoice_prefix": "MCR"})
+        self.client.post(
+            "/api/products",
+            headers=headers,
+            json={"sku": "LIP-99", "name": "Matte Lipstick", "brand": "Lakme", "cost_price": 150, "selling_price": 300, "stock_qty": 20},
+        )
+
+        # 1. Create Product via Marathi Devanagari command
+        p_mr = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "नवीन प्रॉडक्ट जोडा Rose Water किंमत १२० स्टॉक २०", "language": "mr"},
+        )
+        self.assertEqual(p_mr.status_code, 200, p_mr.text)
+        self.assertTrue(p_mr.json()["success"], p_mr.text)
+        self.assertEqual(p_mr.json()["intent"], "CREATE_PRODUCT")
+        self.assertEqual(p_mr.json()["updated_product"]["selling_price"], 120.0)
+        self.assertEqual(p_mr.json()["updated_product"]["stock_qty"], 20)
+
+        # 2. Check Item Stock & Price in Marathi
+        chk = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "लिपस्टिकचा भाव आणि स्टॉक सांग?", "language": "mr"},
+        )
+        self.assertEqual(chk.status_code, 200, chk.text)
+        self.assertEqual(chk.json()["intent"], "CHECK_ITEM_STOCK")
+        self.assertEqual(chk.json()["updated_product"]["selling_price"], 300.0)
+
+        # 3. Multi-item Bill + Discount
+        mbill = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Create bill for 2 Matte Lipstick and 1 Rose Water discount 50", "language": "en"},
+        )
+        self.assertEqual(mbill.status_code, 200, mbill.text)
+        self.assertTrue(mbill.json()["success"], mbill.text)
+        self.assertEqual(mbill.json()["order"]["total_amount"], 670.0)
+
+        # 4. Cancel Last Bill via Marathi command & verify stock restored
+        can_mr = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "शेवटचे बिल रद्द कर", "language": "mr"},
+        )
+        self.assertEqual(can_mr.status_code, 200, can_mr.text)
+        self.assertTrue(can_mr.json()["success"], can_mr.text)
+        self.assertEqual(can_mr.json()["order"]["status"], "CANCELLED")
+
+        # 5. Add Customer -> Manual Udhar (Marathi compound number 'दोनशे पन्नास') -> WhatsApp Reminder
+        ac = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Add customer Rohit Joshi phone 9876501234", "language": "en"},
+        )
+        self.assertEqual(ac.status_code, 200, ac.text)
+        self.assertEqual(ac.json()["intent"], "ADD_CUSTOMER")
+
+        udhar = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "रोहितच्या खात्यात दोनशे पन्नास रुपये उधार लिही", "language": "mr"},
+        )
+        self.assertEqual(udhar.status_code, 200, udhar.text)
+        self.assertEqual(udhar.json()["intent"], "KHATA_UDHAR")
+        self.assertIn("250", udhar.json()["reply"])
+
+        rem = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "रोहित को व्हाट्सएप रिमाइंडर भेजो", "language": "hi"},
+        )
+        self.assertEqual(rem.status_code, 200, rem.text)
+        self.assertEqual(rem.json()["intent"], "KHATA_REMINDER")
+        self.assertEqual(rem.json()["client_action"]["type"], "open_whatsapp")
+        self.assertEqual(rem.json()["client_action"]["amount"], 250.0)
+
+        # 6. Offer Campaign, Marathi Expense (compound 'दोनशे'), Galla Close, CSV Export, Theme & Language
+        off = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Create Diwali Sale offer 20% off code DIWALI20", "language": "en"},
+        )
+        self.assertEqual(off.status_code, 200, off.text)
+        self.assertEqual(off.json()["intent"], "CREATE_OFFER")
+        self.assertIn("DIWALI20", off.json()["reply"])
+
+        exp = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "दोनशे रुपये चहा खर्च लिही", "language": "mr"},
+        )
+        self.assertEqual(exp.status_code, 200, exp.text)
+        self.assertEqual(exp.json()["intent"], "ADD_EXPENSE")
+        self.assertIn("200", exp.json()["reply"])
+
+        gclose = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "गल्ला बंद कर ४५०० रुपये", "language": "mr"},
+        )
+        self.assertEqual(gclose.status_code, 200, gclose.text)
+        self.assertEqual(gclose.json()["intent"], "CLOSE_GALLA")
+
+        csv_ai = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "30 दिन की CSV रिपोर्ट डाउनलोड करो", "language": "hi"},
+        )
+        self.assertEqual(csv_ai.status_code, 200, csv_ai.text)
+        self.assertEqual(csv_ai.json()["client_action"]["type"], "download_csv")
+        self.assertEqual(csv_ai.json()["client_action"]["days"], 30)
+
+        theme_ai = self.client.post(
+            "/api/assistant/command",
+            headers=headers,
+            json={"command": "Switch to dark mode", "language": "en"},
+        )
+        self.assertEqual(theme_ai.json()["client_action"], {"type": "set_theme", "dark": True})
+
+        # 7. Mocked Gemini AI Planner handling unstructured colloquial Hindi
+        with patch.object(settings, "gemini_api_key", "test-gemini-key"), patch(
+            "app.routers.assistant._call_gemini_sync",
+            return_value={
+                "intent": "KHATA_PAYMENT",
+                "args": {"customer_query": "Rohit Joshi", "amount": 100, "payment_mode": "UPI", "note": "Online Jama"},
+            },
+        ):
+            gem = self.client.post(
+                "/api/assistant/command",
+                headers=headers,
+                json={"command": "अरे भाई रोहित ने आज उधारी के सौ रुपये ऑनलाइन दिए वो जमा कर दो", "language": "hi"},
+            )
+            self.assertEqual(gem.status_code, 200, gem.text)
+            self.assertTrue(gem.json()["success"], gem.text)
+            self.assertEqual(gem.json()["intent"], "KHATA_PAYMENT")
+            self.assertIn("150", gem.json()["reply"])
+
 
 if __name__ == "__main__":
     unittest.main()

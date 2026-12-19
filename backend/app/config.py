@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-this-secret-key-in-production-sanchay"
     jwt_expire_hours: int = 24 * 30
     cors_origins: str = "*"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def effective_postgres_uri(self) -> str:

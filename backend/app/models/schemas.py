@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from enum import Enum
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -485,6 +485,7 @@ class AssistantCommandOut(BaseModel):
     updated_product: Optional[ProductOut] = None
     analytics: Optional[AnalyticsDashboardOut] = None
     suggestions: list[str] = []
+    client_action: Optional[dict[str, Any]] = None
 
 
 class ExpenseCreate(BaseModel):
