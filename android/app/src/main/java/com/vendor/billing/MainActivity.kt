@@ -1,11 +1,12 @@
 package com.vendor.billing
 
 import android.graphics.BitmapFactory
-import android.media.MediaPlayer
-import android.net.Uri
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
-import android.widget.VideoView
+import android.widget.ImageView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -109,7 +110,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
-        delay(11500)
+        delay(3000)
         showSplash = false
     }
 
@@ -125,23 +126,20 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0F172A)),
+                .background(Color.White),
             contentAlignment = Alignment.Center
         ) {
             AndroidView(
                 factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoURI(Uri.parse("android.resource://${ctx.packageName}/${R.raw.sanchay_splash}"))
-                        setOnPreparedListener { mp: MediaPlayer ->
-                            mp.setVolume(0f, 0f)
-                            start()
-                        }
-                        setOnCompletionListener {
-                            showSplash = false
-                        }
-                        setOnErrorListener { _, _, _ ->
-                            showSplash = false
-                            true
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val source = ImageDecoder.createSource(ctx.resources, R.drawable.sanchay_splash)
+                            val drawable = ImageDecoder.decodeDrawable(source)
+                            setImageDrawable(drawable)
+                            (drawable as? AnimatedImageDrawable)?.start()
+                        } else {
+                            setImageResource(R.drawable.sanchay_splash)
                         }
                     }
                 },
@@ -153,7 +151,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     .align(Alignment.TopEnd)
                     .padding(top = 36.dp, end = 16.dp)
             ) {
-                Text("Skip ->", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Skip ->", color = Color(0xFF0F172A), fontWeight = FontWeight.Bold)
             }
         }
         return
