@@ -12,6 +12,7 @@ from app.routers import analytics, assistant, auth, customers, finance, orders, 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_INDEX = STATIC_DIR / "index.html"
 STATIC_LOGO = STATIC_DIR / "sanchay-logo.jpg"
+STATIC_SPLASH_VIDEO = STATIC_DIR / "sanchay-splash.mp4"
 
 
 @asynccontextmanager
@@ -53,6 +54,15 @@ async def serve_logo() -> FileResponse:
     )
 
 
+@app.get("/sanchay-splash.mp4", include_in_schema=False)
+async def serve_splash_video() -> FileResponse:
+    return FileResponse(
+        STATIC_SPLASH_VIDEO,
+        media_type="video/mp4",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/manifest.json", include_in_schema=False)
 async def serve_pwa_manifest() -> JSONResponse:
     return JSONResponse(
@@ -75,8 +85,8 @@ async def serve_pwa_manifest() -> JSONResponse:
 @app.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> Response:
     sw_code = """
-const CACHE_NAME = 'sanchay-shell-v1';
-const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/manifest.json'];
+const CACHE_NAME = 'sanchay-shell-v2';
+const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.mp4', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_URLS)).catch(() => {}));
   self.skipWaiting();

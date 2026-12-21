@@ -148,6 +148,8 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(web.status_code, 200)
         self.assertIn("Sanchay", web.text)
         self.assertIn("/sanchay-logo.jpg", web.text)
+        self.assertIn("/sanchay-splash.mp4", web.text)
+        self.assertIn("sanchaySplashVideo", web.text)
         self.assertIn("renderSplashScreen", web.text)
         self.assertIn("toggleAuthPinVisibility", web.text)
         self.assertIn("authFieldErrors", web.text)
@@ -180,6 +182,11 @@ class SanchayApiTests(unittest.TestCase):
         logo = self.client.get("/sanchay-logo.jpg")
         self.assertEqual(logo.status_code, 200)
         self.assertEqual(logo.headers.get("content-type"), "image/jpeg")
+
+        splash = self.client.get("/sanchay-splash.mp4")
+        self.assertEqual(splash.status_code, 200)
+        self.assertEqual(splash.headers.get("content-type"), "video/mp4")
+        self.assertGreater(len(splash.content), 1_000_000)
 
         favicon = self.client.get("/favicon.ico")
         self.assertEqual(favicon.status_code, 200)

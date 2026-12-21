@@ -1,8 +1,12 @@
 package com.vendor.billing
 
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
+import android.widget.VideoView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -44,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,7 +109,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
-        delay(1200)
+        delay(11500)
         showSplash = false
     }
 
@@ -117,46 +122,39 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
     }
 
     if (showSplash || state.isCheckingSession) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .background(Color(0xFF0F172A)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoURI(Uri.parse("android.resource://${ctx.packageName}/${R.raw.sanchay_splash}"))
+                        setOnPreparedListener { mp: MediaPlayer ->
+                            mp.setVolume(0f, 0f)
+                            start()
+                        }
+                        setOnCompletionListener {
+                            showSplash = false
+                        }
+                        setOnErrorListener { _, _, _ ->
+                            showSplash = false
+                            true
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            TextButton(
+                onClick = { showSplash = false },
                 modifier = Modifier
-                    .size(116.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color.White)
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.TopEnd)
+                    .padding(top = 36.dp, end = 16.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.sanchay_logo),
-                    contentDescription = "Sanchay Logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Text("Skip ->", color = Color.White, fontWeight = FontWeight.Bold)
             }
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                text = "Sanchay",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Smart Billing, Stock & Daily Insights",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            ShopThemedLoader(
-                shopType = state.shop?.shopType,
-                headline = "Opening your shop counter",
-                subtitle = "Arranging products, bills & khata"
-            )
         }
         return
     }

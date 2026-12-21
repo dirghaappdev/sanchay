@@ -356,6 +356,7 @@
       ? "https://sanchay-billing-api.onrender.com"
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
     const LOGO_URL = IS_GH_PAGES ? "./sanchay-logo.jpg" : "/sanchay-logo.jpg";
+    const SPLASH_VIDEO_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-splash.mp4" : "/sanchay-splash.mp4";
 
     const state = {
       apiBase: DEFAULT_API,
@@ -364,6 +365,9 @@
       palette: localStorage.getItem("sanchay_palette") || "rose",
       lang: localStorage.getItem("sanchay_lang") || "en",
       showSplash: true,
+      splashSessionDone: false,
+      splashVideoDone: false,
+      splashVideoFailed: false,
       authMode: "login",
       showPassword: false,
       authFullName: "",
@@ -687,19 +691,54 @@
       }
     }
 
-    async function restoreSession() {
-      const minSplashDelay = new Promise(resolve => setTimeout(resolve, 1100));
-      render();
-      if (!state.token) {
-        try { fetch(`${state.apiBase.replace(/\/+$/, "")}/health`, { mode: "cors" }).catch(() => {}); } catch (_) {}
-        await minSplashDelay;
+    function maybeExitSplash() {
+      if (state.splashSessionDone && state.splashVideoDone) {
         state.showSplash = false;
         render();
         return;
       }
+      const lbl = document.getElementById("splashStatusLabel");
+      if (lbl && state.splashVideoDone && !state.splashSessionDone) {
+        lbl.textContent = "Opening your shop counter...";
+      }
+    }
+
+    function skipSplash() {
+      const vid = document.getElementById("sanchaySplashVideo");
+      if (vid) { try { vid.pause(); } catch (_) {} }
+      state.splashVideoDone = true;
+      maybeExitSplash();
+    }
+
+    function fallbackSplashToLogo() {
+      state.splashVideoFailed = true;
+      const box = document.getElementById("splashMediaWrap");
+      if (box) {
+        box.innerHTML = `<div class="splash-logo-anim w-24 h-24 rounded-3xl bg-white p-2 shadow-2xl border mx-auto flex items-center justify-center" style="border-color: var(--v-border);"><img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-2xl" /></div>`;
+      }
+      setTimeout(() => {
+        state.splashVideoDone = true;
+        maybeExitSplash();
+      }, 900);
+    }
+
+    async function restoreSession() {
+      setTimeout(() => {
+        if (state.showSplash && !state.splashVideoDone) {
+          state.splashVideoDone = true;
+          maybeExitSplash();
+        }
+      }, 11500);
+      render();
+      if (!state.token) {
+        try { fetch(`${state.apiBase.replace(/\/+$/, "")}/health`, { mode: "cors" }).catch(() => {}); } catch (_) {}
+        state.splashSessionDone = true;
+        maybeExitSplash();
+        return;
+      }
       state.loading = true;
       try {
-        const [auth] = await Promise.all([api("/api/auth/me", { retryWake: true }), minSplashDelay]);
+        const auth = await api("/api/auth/me", { retryWake: true });
         state.user = auth.user;
         state.shop = auth.shop;
         if (state.shop && state.shop.theme_palette) {
@@ -708,12 +747,11 @@
         }
         if (state.shop) await refreshAll();
       } catch (err) {
-        await minSplashDelay;
         state.errorMsg = err.message;
       } finally {
         state.loading = false;
-        state.showSplash = false;
-        render();
+        state.splashSessionDone = true;
+        maybeExitSplash();
       }
     }
 
@@ -2513,18 +2551,31 @@
 
     function renderSplashScreen() {
       const shopTitle = (state.shop && state.shop.shop_name) ? state.shop.shop_name : "Sanchay";
-      const cfg = getShopProfileConfig();
       return `
-        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-4 space-y-5">
-          <div class="splash-logo-anim w-24 h-24 rounded-3xl bg-white p-2 shadow-2xl border flex items-center justify-center" style="border-color: var(--v-border);">
-            <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-2xl" />
-          </div>
-          <div>
-            <h1 class="text-3xl font-extrabold tracking-tight" style="color: var(--v-primary);">${escapeHtml(shopTitle)}</h1>
-            <p class="text-xs font-medium mt-1" style="color: var(--v-muted);">Smart Billing, Stock &amp; Daily Insights</p>
-          </div>
-          <div class="w-full max-w-sm">
-            ${renderShopLoader("Opening your shop counter", `${cfg.label} • Arranging products & bills`)}
+        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-3 py-4 space-y-4">
+          <div class="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border bg-slate-950" style="border-color: var(--v-border);">
+            <button type="button" onclick="skipSplash()" class="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-black/55 hover:bg-black/75 backdrop-blur-xs border border-white/20 cursor-pointer transition-all">Skip →</button>
+            <div id="splashMediaWrap" class="w-full flex items-center justify-center bg-slate-950">
+              ${state.splashVideoFailed ? `
+                <div class="py-12">
+                  <div class="splash-logo-anim w-24 h-24 rounded-3xl bg-white p-2 shadow-2xl mx-auto flex items-center justify-center">
+                    <img src="${LOGO_URL}" alt="Sanchay Logo" class="w-full h-full object-contain rounded-2xl" />
+                  </div>
+                </div>
+              ` : `
+                <video id="sanchaySplashVideo" src="${SPLASH_VIDEO_URL}" poster="${LOGO_URL}" autoplay muted playsinline preload="auto" onended="skipSplash()" onerror="fallbackSplashToLogo()" class="w-full max-h-[68dvh] object-contain block bg-slate-950"></video>
+              `}
+            </div>
+            <div class="px-4 py-3 flex items-center justify-between text-left border-t border-white/10" style="background: rgba(15, 23, 42, 0.92); color: #ffffff;">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img src="${LOGO_URL}" alt="Sanchay" class="w-8 h-8 rounded-xl bg-white p-0.5 object-contain shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${escapeHtml(shopTitle)}</div>
+                  <div id="splashStatusLabel" class="text-[11px] text-white/75 truncate">Smart Billing, Stock &amp; AI Insights</div>
+                </div>
+              </div>
+              <span class="loader-dot shrink-0"></span>
+            </div>
           </div>
         </div>`;
     }
@@ -3434,7 +3485,9 @@
         rootEl.className = "auth-backdrop min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
         shell.className = "w-full max-w-md mx-auto transition-all";
         lastRenderedTab = null;
-        shell.innerHTML = renderSplashScreen();
+        if (!document.getElementById("sanchaySplashVideo")) {
+          shell.innerHTML = renderSplashScreen();
+        }
         renderFloatingAiFab();
         renderFloatingToast();
         return;
