@@ -17,22 +17,27 @@ db_manager = DatabaseManager()
 
 
 async def connect_to_database() -> None:
+    from app.security import init_runtime_security
+
     mode = settings.storage_mode.lower()
     if mode in {"postgres", "postgresql"}:
         pg = PostgresDatabase(settings.effective_postgres_uri)
         await pg.connect()
         db_manager.client = None
         db_manager.db = pg
+        await init_runtime_security(db_manager.db)
         return
 
     if mode == "sqlite":
         db_manager.client = None
         db_manager.db = LocalSQLiteDatabase(settings.sqlite_db_path)
+        await init_runtime_security(db_manager.db)
         return
 
     db_manager.client = AsyncIOMotorClient(settings.mongodb_uri)
     db_manager.db = db_manager.client[settings.mongodb_db_name]
     await ensure_indexes(db_manager.db)
+    await init_runtime_security(db_manager.db)
 
 
 async def close_database_connection() -> None:
@@ -68,6 +73,7 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.expenses.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
     await db.cash_closings.create_index([("shop_id", ASCENDING), ("date", ASCENDING)], unique=True)
     await db.purchases.create_index([("shop_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.app_secrets.create_index([("key", ASCENDING)], unique=True)
 
 
 def get_database() -> Any:

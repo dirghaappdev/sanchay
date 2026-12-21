@@ -309,6 +309,18 @@ TABLE_SPECS: dict[str, TableSpec] = {
         CREATE INDEX IF NOT EXISTS idx_purchases_shop_created ON purchases (shop_id, created_at DESC);
         """,
     ),
+    "app_secrets": TableSpec(
+        name="app_secrets",
+        columns={"id": "text", "key": "text", "created_at": "timestamptz"},
+        ddl="""
+        CREATE TABLE IF NOT EXISTS app_secrets (
+            id TEXT PRIMARY KEY,
+            key TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            data JSONB NOT NULL
+        );
+        """,
+    ),
 }
 
 
@@ -794,6 +806,7 @@ class PostgresDatabase:
         self.expenses: PostgresCollection
         self.cash_closings: PostgresCollection
         self.purchases: PostgresCollection
+        self.app_secrets: PostgresCollection
 
     async def connect(self) -> None:
         normalized_dsn, connect_kwargs = _normalize_postgres_dsn(self._raw_dsn)
@@ -826,6 +839,7 @@ class PostgresDatabase:
         self.expenses = PostgresCollection(self._adapter, TABLE_SPECS["expenses"])
         self.cash_closings = PostgresCollection(self._adapter, TABLE_SPECS["cash_closings"])
         self.purchases = PostgresCollection(self._adapter, TABLE_SPECS["purchases"])
+        self.app_secrets = PostgresCollection(self._adapter, TABLE_SPECS["app_secrets"])
         await self.ensure_schema()
 
     async def ensure_schema(self) -> None:

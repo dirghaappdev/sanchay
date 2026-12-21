@@ -127,7 +127,7 @@ async def list_products(
     if category:
         query["category"] = category.strip()
     if search:
-        term = search.strip()
+        term = re.escape(search.strip())
         query["$or"] = [
             {"name": {"$regex": term, "$options": "i"}},
             {"sku": {"$regex": term, "$options": "i"}},

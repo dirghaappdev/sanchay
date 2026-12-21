@@ -185,6 +185,7 @@ class LocalSQLiteDatabase:
         self.expenses = SQLiteCollection(self._conn, self._lock, "expenses")
         self.cash_closings = SQLiteCollection(self._conn, self._lock, "cash_closings", unique_key_tuples=(("shop_id", "date"),))
         self.purchases = SQLiteCollection(self._conn, self._lock, "purchases")
+        self.app_secrets = SQLiteCollection(self._conn, self._lock, "app_secrets", unique_key_tuples=(("key",),))
 
     def close(self) -> None:
         self._conn.close()

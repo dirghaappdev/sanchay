@@ -48,7 +48,7 @@ from app.routers.finance import (
 )
 from app.routers.orders import cancel_order, create_order
 from app.routers.products import create_product, get_reorder_list, record_stock_movement, serialize_product
-from app.security import get_current_shop
+from app.security import decrypt_secret, encrypt_secret, get_current_shop
 from app.utils import parse_utc_day_range, utc_now
 
 router = APIRouter(prefix="/api/assistant", tags=["AI Assistant"])
@@ -540,7 +540,9 @@ def _active_llm_config(shop: dict[str, Any] | None = None) -> tuple[str, str, st
     """Return (provider_key, api_key, base_url, model)."""
     if shop and (shop.get("ai_api_key") or "").strip():
         prov = (shop.get("ai_provider") or "groq").strip().lower()
-        key = str(shop["ai_api_key"]).strip()
+        key = decrypt_secret(str(shop["ai_api_key"]).strip())
+        if not key:
+            return ("builtin", "", "", "sanchay-semantic-v2")
         if prov == "gemini":
             return ("gemini", key, "", (shop.get("ai_model") or "").strip() or settings.gemini_model)
         if prov == "openrouter":
@@ -940,7 +942,7 @@ async def configure_shop_assistant_llm(
     else:
         updates = {
             "ai_provider": payload.provider,
-            "ai_api_key": clean_key,
+            "ai_api_key": encrypt_secret(clean_key),
             "ai_base_url": payload.base_url.strip(),
             "ai_model": payload.model.strip(),
             "updated_at": utc_now(),

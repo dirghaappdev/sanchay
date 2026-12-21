@@ -432,9 +432,16 @@
     function t() { return I18N[state.lang]; }
     function cur() { return (state.shop && state.shop.currency_symbol) || "₹"; }
     function wrapFeeVal() { return (state.shop && Number(state.shop.gift_wrap_fee)) || 20; }
+    function safeUrl(rawUrl, fallback = LOGO_URL) {
+      const s = String(rawUrl || "").trim();
+      if (!s) return fallback;
+      if (s.startsWith("/") || s.startsWith("./") || /^https?:\/\//i.test(s)) return s;
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+      return fallback;
+    }
     function shopLogoSrc() {
       const custom = state.shop && state.shop.shop_logo ? state.shop.shop_logo.trim() : "";
-      return custom || LOGO_URL;
+      return safeUrl(custom, LOGO_URL);
     }
     function handleShopLogoFile(input) {
       const file = input && input.files && input.files[0];
@@ -470,7 +477,17 @@
       reader.readAsDataURL(file);
     }
     function escapeHtml(str) {
-      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+    function safeCsvCell(val) {
+      const s = String(val ?? "");
+      if (s && /^[=+\-@\t\r]/.test(s)) return `'${s}`;
+      return s;
     }
 
     let toastTimer = null;
@@ -1535,7 +1552,7 @@
       for (const i of state.reorderItems) {
         rows.push([i.sku, i.product_name, i.brand || "", i.current_stock, i.order_qty, i.unit, i.note || ""]);
       }
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const csv = rows.map(r => r.map(v => `"${safeCsvCell(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       downloadFile("sanchay-items-to-order.csv", csv, "text/csv;charset=utf-8");
     }
 
@@ -1854,7 +1871,7 @@
       for (const r of c.recipients) {
         rows.push([r.name, r.phone, c.title, c.message, c.promo_code || ""]);
       }
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const csv = rows.map(r => r.map(v => `"${safeCsvCell(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       downloadFile(`offer-${c.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`, csv, "text/csv;charset=utf-8");
     }
 
@@ -1865,6 +1882,29 @@
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
+      }
+    }
+
+    async function submitChangePin(e) {
+      e.preventDefault();
+      const f = e.target;
+      const current_pin = (f.currentPin.value || "").trim();
+      const new_pin = (f.newPin.value || "").trim();
+      if (!/^\d{6}$/.test(current_pin) || !/^\d{6}$/.test(new_pin)) {
+        showToast("Enter valid 6-digit numeric PINs.", true);
+        return;
+      }
+      try {
+        const res = await api("/api/auth/change-pin", {
+          method: "POST",
+          body: JSON.stringify({ current_pin, new_pin })
+        });
+        state.token = res.access_token;
+        localStorage.setItem("sanchay_token", res.access_token);
+        f.reset();
+        showToast("PIN updated & session rotated securely!");
+      } catch (err) {
+        showToast(err.message || "Could not update PIN", true);
       }
     }
 
@@ -2674,7 +2714,7 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <div class="w-10 h-10 rounded-xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center overflow-hidden" style="border-color: var(--v-border);">
-              <img src="${escapeHtml(previewLogo || LOGO_URL)}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo" class="w-full h-full object-cover rounded-lg" />
+              <img src="${escapeHtml(safeUrl(previewLogo, LOGO_URL))}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo" class="w-full h-full object-cover rounded-lg" />
             </div>
             <div>
               <h1 class="text-lg font-bold leading-tight">${state.shop ? "Shop Settings" : "Setup Your Shop"}</h1>
@@ -2688,7 +2728,7 @@
           <div class="flex items-center justify-between gap-3 p-3 rounded-2xl border" style="background: var(--v-subcard); border-color: var(--v-border);">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-14 h-14 rounded-2xl bg-white p-1 border shadow-sm shrink-0 flex items-center justify-center overflow-hidden" style="border-color: var(--v-border);">
-                <img src="${escapeHtml(previewLogo || LOGO_URL)}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo Preview" class="w-full h-full object-cover rounded-xl" />
+                <img src="${escapeHtml(safeUrl(previewLogo, LOGO_URL))}" onerror="this.src='${LOGO_URL}'" alt="Shop Logo Preview" class="w-full h-full object-cover rounded-xl" />
               </div>
               <div class="min-w-0">
                 <div class="text-xs font-bold">Shop Logo / Image (Optional)</div>
@@ -2771,7 +2811,22 @@
           <button type="submit" ${state.loading ? "disabled" : ""} class="w-full py-3 rounded-xl text-sm font-bold cursor-pointer" style="background: var(--v-primary); color: var(--v-primary-fg);">
             ${state.loading ? "Saving..." : "Save Shop & Continue"}
           </button>
-        </form>`;
+        </form>
+        ${state.shop ? `
+          <form onsubmit="submitChangePin(event)" class="rounded-2xl p-4 border space-y-2.5 shadow-sm" style="background: var(--v-card); border-color: var(--v-border);">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold">Account Security</div>
+                <div class="text-[11px]" style="color: var(--v-muted);">Update your 6-digit login PIN (rotates active session)</div>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: var(--v-success-bg); color: var(--v-success);">Protected</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="currentPin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required placeholder="Current 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+              <input name="newPin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border outline-none" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-text);" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold border cursor-pointer" style="background: var(--v-subcard); border-color: var(--v-border); color: var(--v-primary);">Update 6-Digit PIN</button>
+          </form>` : ""}`;
     }
 
     function renderHome() {

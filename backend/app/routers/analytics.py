@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -357,6 +358,15 @@ async def export_accountant_csv(
 
     buf = io.StringIO()
     writer = csv.writer(buf)
+
+    def _safe_csv(val: Any) -> str:
+        s = str(val if val is not None else "")
+        if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+            # Preserve pure negative numeric amounts like -50.00
+            if s[0] == "-" and re.fullmatch(r"-\d+(?:\.\d+)?", s):
+                return s
+            return "'" + s
+        return s
     writer.writerow(
         [
             "Type",
@@ -385,9 +395,9 @@ async def export_accountant_csv(
             [
                 "SALE_BILL",
                 o["created_at"].strftime("%Y-%m-%d %H:%M"),
-                o.get("invoice_number", ""),
-                o.get("customer_name", "Walk-in"),
-                o.get("customer_phone", ""),
+                _safe_csv(o.get("invoice_number", "")),
+                _safe_csv(o.get("customer_name", "Walk-in")),
+                _safe_csv(o.get("customer_phone", "")),
                 o.get("payment_mode", "CASH"),
                 o.get("status", "COMPLETED"),
                 f"{float(o.get('subtotal', 0.0)):.2f}",
@@ -406,9 +416,9 @@ async def export_accountant_csv(
             [
                 "EXPENSE",
                 e["created_at"].strftime("%Y-%m-%d %H:%M"),
-                str(e["_id"])[-6:].upper(),
-                e.get("title", "Expense"),
-                e.get("category", "General"),
+                _safe_csv(str(e["_id"])[-6:].upper()),
+                _safe_csv(e.get("title", "Expense")),
+                _safe_csv(e.get("category", "General")),
                 e.get("payment_mode", "CASH"),
                 "PAID",
                 "",

@@ -1,9 +1,41 @@
+import ipaddress
 import re
+import socket
 from datetime import datetime
 from enum import Enum
 from typing import Any, Literal, Optional
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator
+
+
+def validate_safe_public_url(url: str, *, allow_http: bool = False) -> str:
+    """Reject non-public, loopback, link-local, or cloud metadata URLs to block SSRF."""
+    parsed = urlparse(url.strip())
+    allowed_schemes = ("https", "http") if allow_http else ("https",)
+    if parsed.scheme.lower() not in allowed_schemes or not parsed.hostname:
+        raise ValueError("URL must use HTTPS with a valid public hostname.")
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host in {"localhost", "metadata.google.internal"} or host.endswith((".local", ".internal", ".localhost")):
+        raise ValueError("Local or internal hostnames are not allowed.")
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        if not ip_obj.is_global:
+            raise ValueError("Private, loopback, or reserved IP addresses are not allowed.")
+    except ValueError as exc:
+        if "not allowed" in str(exc):
+            raise
+        # Best-effort DNS resolution guard without blocking valid external hosts offline
+        try:
+            infos = socket.getaddrinfo(host, None)
+            for info in infos:
+                ip_str = info[4][0].split("%")[0]
+                ip_obj = ipaddress.ip_address(ip_str)
+                if not ip_obj.is_global:
+                    raise ValueError("Hostname resolves to a private or internal IP address.")
+        except socket.gaierror:
+            pass
+    return url.strip()
 
 
 class MovementType(str, Enum):
@@ -111,10 +143,10 @@ class ShopUpsertRequest(BaseModel):
         if not cleaned:
             return ""
         if cleaned.startswith(("https://", "http://")):
-            return cleaned
+            return validate_safe_public_url(cleaned, allow_http=True)
         if re.match(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$", cleaned, re.IGNORECASE):
             return cleaned
-        raise ValueError("Shop logo must be an image file upload or an HTTP/HTTPS image URL.")
+        raise ValueError("Shop logo must be an image file upload or a public HTTP/HTTPS image URL.")
 
     @field_validator("phone")
     @classmethod
@@ -493,6 +525,27 @@ class AssistantLlmConfigRequest(BaseModel):
     api_key: str = Field(default="", max_length=300)
     base_url: str = Field(default="", max_length=300)
     model: str = Field(default="", max_length=120)
+
+    @field_validator("base_url")
+    @classmethod
+    def validate_base_url(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        return validate_safe_public_url(cleaned, allow_http=False)
+
+
+class ChangePinRequest(BaseModel):
+    current_pin: str = Field(..., min_length=6, max_length=6)
+    new_pin: str = Field(..., min_length=6, max_length=6)
+
+    @field_validator("current_pin", "new_pin")
+    @classmethod
+    def validate_pins(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not PIN_RE.match(cleaned):
+            raise ValueError("PIN must be a compulsory 6-digit number (digits 0-9 only).")
+        return cleaned
 
 
 class AssistantStatusOut(BaseModel):

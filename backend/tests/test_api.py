@@ -128,10 +128,14 @@ class FakeDatabase:
         self.expenses = FakeCollection()
         self.cash_closings = FakeCollection(unique_key_tuples=(("shop_id", "date"),))
         self.purchases = FakeCollection()
+        self.app_secrets = FakeCollection(unique_key_tuples=(("key",),))
 
 
 class SanchayApiTests(unittest.TestCase):
     def setUp(self) -> None:
+        from app.security import rate_limiter
+
+        rate_limiter.reset()
         self.fake_db = FakeDatabase()
         app.dependency_overrides[get_database] = lambda: self.fake_db
         self.client = TestClient(app, raise_server_exceptions=True)
@@ -667,7 +671,8 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("name ~* $4", where_sql)
         self.assertEqual(params, ["shop123", True, 2, "lip", "lip"])
         self.assertEqual(_build_order_by(TABLE_SPECS["orders"], [("created_at", -1)]), " ORDER BY created_at DESC")
-        self.assertEqual(len(TABLE_SPECS), 12)
+        self.assertEqual(len(TABLE_SPECS), 13)
+        self.assertIn("app_secrets", TABLE_SPECS)
 
     def test_ai_voice_assistant_stock_billing_khata_and_analytics(self) -> None:
         signup = self.client.post(
@@ -1236,6 +1241,119 @@ class SanchayApiTests(unittest.TestCase):
         )
         self.assertEqual(cleared.status_code, 200)
         self.assertFalse(cleared.json()["generative_enabled"])
+
+    def test_security_headers_pin_lockout_encryption_ssrf_csv_and_redos(self) -> None:
+        import base64
+        import json
+        from app.security import get_signing_secret, rate_limiter
+
+        # 1. Runtime signing secret must never use the public repo default literal
+        self.assertNotEqual(get_signing_secret(), "change-this-secret-key-in-production-sanchay")
+        self.assertGreaterEqual(len(get_signing_secret()), 32)
+
+        # 2. HTTP Security Headers on Web & API responses
+        root_res = self.client.get("/")
+        self.assertEqual(root_res.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(root_res.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(root_res.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+        self.assertIn("frame-ancestors 'none'", root_res.headers.get("Content-Security-Policy", ""))
+
+        signup = self.client.post(
+            "/api/auth/signup",
+            json={"full_name": "Secure Owner", "identifier": "9111222333", "password": "654321"},
+        )
+        self.assertEqual(signup.status_code, 201)
+        self.assertEqual(signup.headers.get("Cache-Control"), "no-store")
+        token = signup.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Reject unsigned / alg=none forged JWT
+        hdr = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
+        pld = token.split(".")[1]
+        forged = self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {hdr}.{pld}.fake"})
+        self.assertEqual(forged.status_code, 401)
+
+        # 3. Change PIN rotates session and invalidates old token
+        ch = self.client.post(
+            "/api/auth/change-pin",
+            headers=headers,
+            json={"current_pin": "654321", "new_pin": "789012"},
+        )
+        self.assertEqual(ch.status_code, 200, ch.text)
+        new_headers = {"Authorization": f"Bearer {ch.json()['access_token']}"}
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers=new_headers).status_code, 200)
+
+        # 4. Brute-force PIN lockout after 5 wrong attempts (429 Too Many Requests)
+        for _ in range(4):
+            bad = self.client.post("/api/auth/login", json={"identifier": "9111222333", "password": "000000"})
+            self.assertEqual(bad.status_code, 401)
+        fifth = self.client.post("/api/auth/login", json={"identifier": "9111222333", "password": "000000"})
+        self.assertEqual(fifth.status_code, 429)
+        even_right = self.client.post("/api/auth/login", json={"identifier": "9111222333", "password": "789012"})
+        self.assertEqual(even_right.status_code, 429)
+
+        # 5. SSRF protection on Shop Logo URL and Custom LLM Base URL
+        self.assertEqual(
+            self.client.put(
+                "/api/shop",
+                headers=new_headers,
+                json={"shop_name": "Secure Shop", "shop_logo": "http://169.254.169.254/latest/meta-data"},
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.put(
+                "/api/shop",
+                headers=new_headers,
+                json={"shop_name": "Secure Shop", "shop_logo": "http://127.0.0.1:8000/logo.png"},
+            ).status_code,
+            422,
+        )
+        ok_shop = self.client.put("/api/shop", headers=new_headers, json={"shop_name": "Secure Shop", "invoice_prefix": "SEC"})
+        self.assertEqual(ok_shop.status_code, 200)
+
+        ssrf_llm = self.client.put(
+            "/api/assistant/config",
+            headers=new_headers,
+            json={"provider": "custom_llm", "api_key": "sk-123", "base_url": "https://127.0.0.1:11434/v1"},
+        )
+        self.assertEqual(ssrf_llm.status_code, 422)
+
+        # 6. Shop AI API key encrypted at rest in DB
+        cfg = self.client.put(
+            "/api/assistant/config",
+            headers=new_headers,
+            json={"provider": "groq", "api_key": "gsk_super_secret_key_999"},
+        )
+        self.assertEqual(cfg.status_code, 200)
+        stored_raw = self.fake_db.shops._docs[0]["ai_api_key"]
+        self.assertTrue(stored_raw.startswith("enc$v1$"))
+        self.assertNotIn("gsk_super_secret_key_999", stored_raw)
+
+        # 7. ReDoS / invalid regex safety on product search
+        weird_search = self.client.get("/api/products?search=[invalid((((a+)+)+", headers=new_headers)
+        self.assertEqual(weird_search.status_code, 200)
+
+        # 8. CSV Formula Injection neutralization
+        self.client.post(
+            "/api/finance/expenses",
+            headers=new_headers,
+            json={"title": "=CMD|'/C calc'!A0", "category": "+Formula", "amount": 50},
+        )
+        csv_res = self.client.get("/api/analytics/export-csv?days=30", headers=new_headers)
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn("'=CMD|'/C calc'!A0", csv_res.text)
+        self.assertIn("'+Formula", csv_res.text)
+        self.assertIn("-50.00", csv_res.text)
+
+        # 9. Sliding-window rate limiter check
+        rate_limiter.reset()
+        for _ in range(30):
+            r = self.client.post("/api/auth/login", json={"identifier": "9999999999", "password": "123456"})
+            self.assertEqual(r.status_code, 401)
+        throttled = self.client.post("/api/auth/login", json={"identifier": "9999999999", "password": "123456"})
+        self.assertEqual(throttled.status_code, 429)
 
 
 if __name__ == "__main__":
