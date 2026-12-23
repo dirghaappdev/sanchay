@@ -145,14 +145,6 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            TextButton(
-                onClick = { showSplash = false },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 36.dp, end = 16.dp)
-            ) {
-                Text("Skip", color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold)
-            }
         }
         return
     }
