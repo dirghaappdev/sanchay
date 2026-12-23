@@ -121,7 +121,7 @@ async def serve_splash_gif() -> FileResponse:
     return FileResponse(
         STATIC_SPLASH_GIF,
         media_type="image/gif",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": "public, max-age=300"},
     )
 
 
@@ -147,8 +147,8 @@ async def serve_pwa_manifest() -> JSONResponse:
 @app.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> Response:
     sw_code = """
-const CACHE_NAME = 'sanchay-shell-v4';
-const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.gif?v=2', '/manifest.json'];
+const CACHE_NAME = 'sanchay-shell-v5';
+const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.gif?v=3', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_URLS)).catch(() => {}));
   self.skipWaiting();

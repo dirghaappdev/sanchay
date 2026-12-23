@@ -151,7 +151,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     .align(Alignment.TopEnd)
                     .padding(top = 36.dp, end = 16.dp)
             ) {
-                Text("Skip ->", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Skip", color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold)
             }
         }
         return

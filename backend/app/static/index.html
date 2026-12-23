@@ -356,7 +356,7 @@
       ? "https://sanchay-billing-api.onrender.com"
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
     const LOGO_URL = IS_GH_PAGES ? "./sanchay-logo.jpg" : "/sanchay-logo.jpg";
-    const SPLASH_GIF_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-splash.gif?v=2" : "/sanchay-splash.gif?v=2";
+    const SPLASH_GIF_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-splash.gif?v=3" : "/sanchay-splash.gif?v=3";
 
     const state = {
       apiBase: DEFAULT_API,
@@ -2575,25 +2575,10 @@
     }
 
     function renderSplashScreen() {
-      const shopTitle = (state.shop && state.shop.shop_name) ? state.shop.shop_name : "Sanchay";
       return `
-        <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-3 py-4 space-y-4">
-          <div class="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border bg-black" style="border-color: var(--v-border);">
-            <button type="button" onclick="skipSplash()" class="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-black/65 hover:bg-black/85 backdrop-blur-xs border border-white/25 cursor-pointer transition-all">Skip →</button>
-            <div id="splashMediaWrap" class="w-full flex items-center justify-center bg-black py-2">
-              <img id="sanchaySplashGif" src="${SPLASH_GIF_URL}" onerror="this.onerror=null; this.src='${LOGO_URL}';" alt="Sanchay Splash" class="w-full max-h-[65dvh] object-contain block bg-black" />
-            </div>
-            <div class="px-4 py-3 flex items-center justify-between text-left border-t" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <img src="${LOGO_URL}" alt="Sanchay" class="w-8 h-8 rounded-xl bg-white p-0.5 border object-contain shrink-0" style="border-color: var(--v-border);" />
-                <div class="min-w-0">
-                  <div class="text-sm font-extrabold truncate" style="color: var(--v-primary);">${escapeHtml(shopTitle)}</div>
-                  <div id="splashStatusLabel" class="text-[11px] truncate" style="color: var(--v-muted);">Smart Billing, Stock &amp; AI Insights</div>
-                </div>
-              </div>
-              <span class="loader-dot shrink-0"></span>
-            </div>
-          </div>
+        <div onclick="skipSplash()" class="fixed inset-0 z-50 w-screen h-[100dvh] bg-black flex items-center justify-center overflow-hidden cursor-pointer select-none">
+          <img id="sanchaySplashGif" src="${SPLASH_GIF_URL}" onerror="this.onerror=null; this.src='${LOGO_URL}';" alt="Sanchay" class="w-full h-full object-contain block" />
+          <button type="button" onclick="event.stopPropagation(); skipSplash();" class="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold text-white/75 bg-white/10 hover:bg-white/20 backdrop-blur-xs cursor-pointer">Skip</button>
         </div>`;
     }
 
@@ -3514,8 +3499,8 @@
       const prevBillCatScroll = prevBillBar ? prevBillBar.scrollLeft : 0;
 
       if (state.showSplash) {
-        rootEl.className = "auth-backdrop min-h-screen flex flex-col justify-center p-3 md:p-5 transition-colors";
-        shell.className = "w-full max-w-md mx-auto transition-all";
+        rootEl.className = "fixed inset-0 bg-black min-h-[100dvh] w-screen overflow-hidden";
+        shell.className = "w-screen h-[100dvh]";
         lastRenderedTab = null;
         if (!document.getElementById("sanchaySplashGif")) {
           shell.innerHTML = renderSplashScreen();
