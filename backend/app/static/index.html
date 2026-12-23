@@ -356,7 +356,7 @@
       ? "https://sanchay-billing-api.onrender.com"
       : (window.location.protocol.startsWith("http") ? window.location.origin : "https://sanchay-billing-api.onrender.com");
     const LOGO_URL = IS_GH_PAGES ? "./sanchay-logo.jpg" : "/sanchay-logo.jpg";
-    const SPLASH_GIF_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-splash.gif" : "/sanchay-splash.gif";
+    const SPLASH_GIF_URL = IS_GH_PAGES ? "https://sanchay-billing-api.onrender.com/sanchay-splash.gif?v=2" : "/sanchay-splash.gif?v=2";
 
     const state = {
       apiBase: DEFAULT_API,
@@ -2578,10 +2578,10 @@
       const shopTitle = (state.shop && state.shop.shop_name) ? state.shop.shop_name : "Sanchay";
       return `
         <div class="w-full min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-center text-center px-3 py-4 space-y-4">
-          <div class="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border bg-white" style="border-color: var(--v-border);">
-            <button type="button" onclick="skipSplash()" class="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-slate-900/65 hover:bg-slate-900/85 backdrop-blur-xs border border-white/20 cursor-pointer transition-all">Skip →</button>
-            <div id="splashMediaWrap" class="w-full flex items-center justify-center bg-white">
-              <img id="sanchaySplashGif" src="${SPLASH_GIF_URL}" onerror="this.onerror=null; this.src='${LOGO_URL}';" alt="Sanchay Splash" class="w-full max-h-[65dvh] object-contain block" />
+          <div class="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border bg-black" style="border-color: var(--v-border);">
+            <button type="button" onclick="skipSplash()" class="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-black/65 hover:bg-black/85 backdrop-blur-xs border border-white/25 cursor-pointer transition-all">Skip →</button>
+            <div id="splashMediaWrap" class="w-full flex items-center justify-center bg-black py-2">
+              <img id="sanchaySplashGif" src="${SPLASH_GIF_URL}" onerror="this.onerror=null; this.src='${LOGO_URL}';" alt="Sanchay Splash" class="w-full max-h-[65dvh] object-contain block bg-black" />
             </div>
             <div class="px-4 py-3 flex items-center justify-between text-left border-t" style="background: var(--v-card); border-color: var(--v-border); color: var(--v-text);">
               <div class="flex items-center gap-2.5 min-w-0">

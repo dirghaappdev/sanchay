@@ -147,14 +147,16 @@ async def serve_pwa_manifest() -> JSONResponse:
 @app.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> Response:
     sw_code = """
-const CACHE_NAME = 'sanchay-shell-v3';
-const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.gif', '/manifest.json'];
+const CACHE_NAME = 'sanchay-shell-v4';
+const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.gif?v=2', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_URLS)).catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

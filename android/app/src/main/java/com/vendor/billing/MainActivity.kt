@@ -126,7 +126,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White),
+                .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
             AndroidView(
@@ -151,7 +151,7 @@ fun SanchayAppRoot(viewModel: VendorViewModel) {
                     .align(Alignment.TopEnd)
                     .padding(top = 36.dp, end = 16.dp)
             ) {
-                Text("Skip ->", color = Color(0xFF0F172A), fontWeight = FontWeight.Bold)
+                Text("Skip ->", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
         return
