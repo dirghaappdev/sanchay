@@ -155,6 +155,10 @@ class SanchayApiTests(unittest.TestCase):
         self.assertIn("/sanchay-splash.gif", web.text)
         self.assertIn("sanchaySplashGif", web.text)
         self.assertIn("renderSplashScreen", web.text)
+        self.assertIn("/app.css?v=1", web.text)
+        self.assertIn("/qrcode.min.js", web.text)
+        self.assertIn("function toggleDark", web.text)
+        self.assertIn("function setPalette", web.text)
         self.assertIn("toggleAuthPinVisibility", web.text)
         self.assertIn("authFieldErrors", web.text)
         self.assertIn("handlePinBoxInput", web.text)
@@ -192,6 +196,15 @@ class SanchayApiTests(unittest.TestCase):
         self.assertEqual(splash.headers.get("content-type"), "image/gif")
         self.assertTrue(splash.content.startswith(b"GIF89a"))
         self.assertGreater(len(splash.content), 500_000)
+
+        css = self.client.get("/app.css")
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("text/css", css.headers.get("content-type", ""))
+        self.assertIn(".max-w-md", css.text)
+
+        qr = self.client.get("/qrcode.min.js")
+        self.assertEqual(qr.status_code, 200)
+        self.assertGreater(len(qr.content), 10_000)
 
         favicon = self.client.get("/favicon.ico")
         self.assertEqual(favicon.status_code, 200)

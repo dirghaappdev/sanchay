@@ -14,11 +14,13 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_INDEX = STATIC_DIR / "index.html"
 STATIC_LOGO = STATIC_DIR / "sanchay-logo.jpg"
 STATIC_SPLASH_GIF = STATIC_DIR / "sanchay-splash.gif"
+STATIC_CSS = STATIC_DIR / "app.css"
+STATIC_QR_JS = STATIC_DIR / "qrcode.min.js"
 MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB
 
 _CSP_POLICY = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
+    "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: https: blob:; "
     "connect-src 'self' https://sanchay-billing-api.onrender.com; "
@@ -125,6 +127,24 @@ async def serve_splash_gif() -> FileResponse:
     )
 
 
+@app.get("/app.css", include_in_schema=False)
+async def serve_app_css() -> FileResponse:
+    return FileResponse(
+        STATIC_CSS,
+        media_type="text/css",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/qrcode.min.js", include_in_schema=False)
+async def serve_qr_js() -> FileResponse:
+    return FileResponse(
+        STATIC_QR_JS,
+        media_type="application/javascript",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/manifest.json", include_in_schema=False)
 async def serve_pwa_manifest() -> JSONResponse:
     return JSONResponse(
@@ -147,8 +167,8 @@ async def serve_pwa_manifest() -> JSONResponse:
 @app.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> Response:
     sw_code = """
-const CACHE_NAME = 'sanchay-shell-v5';
-const SHELL_URLS = ['/', '/sanchay-logo.jpg', '/sanchay-splash.gif?v=3', '/manifest.json'];
+const CACHE_NAME = 'sanchay-shell-v6';
+const SHELL_URLS = ['/', '/app.css?v=1', '/qrcode.min.js', '/sanchay-logo.jpg', '/sanchay-splash.gif?v=3', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_URLS)).catch(() => {}));
   self.skipWaiting();

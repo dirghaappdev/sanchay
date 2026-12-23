@@ -8,8 +8,8 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/jpeg" href="/sanchay-logo.jpg" />
   <link rel="apple-touch-icon" href="/sanchay-logo.jpg" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <link rel="stylesheet" href="/app.css?v=1" />
+  <script src="/qrcode.min.js"></script>
   <style>
     #appRoot {
       --v-success: #059669;
@@ -2483,6 +2483,16 @@
         </div>`;
       const scrollBox = document.getElementById("aiChatScroll");
       if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
+    }
+
+    function setPalette(id) {
+      selectPalette(id);
+      render();
+    }
+
+    function toggleDark() {
+      toggleThemeFromSettings(!state.darkMode);
+      render();
     }
 
     function selectPalette(id) {
